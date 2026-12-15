@@ -1,24 +1,53 @@
 # Backend API Instructions (`api/`)
 
-> **Rule:** The user's direct prompt overrides these instructions. Update this file whenever database schemas, integrations, architectural patterns, or implemented endpoints/features are added to `api/`.
+> **Rule:** The user's direct prompt overrides these instructions. Update this file whenever new libraries, database schemas, architectural patterns, or implemented endpoints/features are added to `api/`.
 
 ## Tech Stack & Core Libraries
 
-- **Framework:** C#, ASP.NET Core Web API.
-- **Database & ORM:** PostgreSQL with Entity Framework Core (`Npgsql`).
-- **API Documentation:** Swagger / OpenAPI (enabled in Development).
+- **Framework:** C#, ASP.NET Core Web API (`.NET 10`, `net10.0`, Controllers).
+- **Database & ORM:** PostgreSQL with Entity Framework Core (`Npgsql`) — *(to be configured in `Shared/Persistence/` when persistence is added)*.
+- **API Documentation:** ASP.NET Core OpenAPI (`Microsoft.AspNetCore.OpenApi`) / Swagger (enabled in Development; consumed by `mobile/` via `openapi-typescript`).
 - **Media Storage & Auth:** Document external integrations here once configured (e.g., Cloudinary, JWT, OAuth).
 
-## Architecture & Coding Conventions
+## Architecture & Directory Structure
+
+- **Thin Entry Point (`Program.cs`):** Keep `Program.cs` minimal — it should primarily wire shared services (`AddSharedServices`), feature modules (`AddFeatureModules`), OpenAPI, middleware (`UseSharedPipeline`), and map controllers without embedding domain logic or endpoint handlers.
+- **Shared Layer (`Shared/`):** Place cross-cutting and reusable building blocks here:
+  - `Shared/Api/` — Base `ApiControllerBase`, global `GlobalExceptionHandler` (`IExceptionHandler`) returning RFC 7807 `ProblemDetails`, and shared HTTP/pagination contracts.
+  - `Shared/Domain/` — Shared base entity types (`BaseEntity`, `AuditableEntity`) and domain exception primitives (`DomainException`, `NotFoundException`, `ConflictException`, `BusinessRuleException`).
+  - `Shared/Extensions/` — `SharedServiceCollectionExtensions` (`AddSharedServices`, `UseSharedPipeline`) for registering cross-cutting services and middleware.
+  - `Shared/Persistence/` — EF Core `AppDbContext`, shared model configurations, interceptors, and database migrations.
+  - `Shared/Storage/` — Abstractions and adapters for external media/file storage (e.g., product images, swappable between local storage and Cloudinary/S3).
+- **Feature Modules (`Features/<FeatureName>/`):** Keep domain logic, entities, DTOs, services, controllers, and DI registration isolated per vertical feature module (`Auth`, `Catalog`, `Cart`, `Favorites`, `Orders`, `Profile`, `Health`) to avoid merge conflicts and maintain clean boundaries:
+  - `<FeatureName>Module.cs` — Feature DI extension (`Add<FeatureName>Module`) invoked from `Features/FeatureModulesExtensions.cs`.
+  - `Controllers/` — Thin `[ApiController]` classes inheriting from `ApiControllerBase`, responsible only for routing, HTTP metadata, and delegating to services.
+  - `Dtos/` — Dedicated Request/Response DTO `record`s so OpenAPI/Swagger accurately reflects the contract for `mobile/`.
+  - `Services/` — Feature business logic, pricing/discount calculations, stock validation, and state transitions.
+  - `Entities/` — Feature-owned EF Core entities and `IEntityTypeConfiguration<T>` mappings.
+  - Features may import from `Shared/`, but should avoid tight cross-imports between different feature modules (expose explicit module contracts/interfaces when cross-feature reads are required).
+
+## API Contract & Data Rules
 
 - **Domain Ownership:** All pricing calculations, discounts, stock checks, promo codes, and order status transitions must live exclusively on the backend.
-- **DTOs & Contracts:** Never expose EF Core database entities directly in controller responses. Always use dedicated Request/Response DTOs so Swagger accurately reflects the contract for `mobile/`.
-- **JSON Serialization:** Keep default `camelCase` serialization.
-- **Error Handling:** Return standard `ProblemDetails` (`Results.Problem` / `ValidationProblem` / `IExceptionHandler`) for all validation, not-found, and business rule errors.
+- **DTOs & Contracts:** Never expose EF Core database entities directly in controller responses. Always use dedicated Request/Response DTOs in `Features/<FeatureName>/Dtos/` so OpenAPI/Swagger accurately reflects the contract for `mobile/`.
+- **Naming Conventions:** Keep ASP.NET Core's default `camelCase` JSON serialization to match the generated TypeScript types in `mobile/` without manual case mappers.
+- **Error Handling:** Return standard RFC 7807 `ProblemDetails` (`Problem(...)`, `ValidationProblem(...)`, or throwing `DomainException` handled by `GlobalExceptionHandler`) for all validation, not-found, and business rule errors.
+- **Localization & Currency:** Default to Ukrainian (`uk-UA`) and `UAH` (₴ / ISO 4217 `"UAH"`). Keep user-facing text and currency formatting decoupled from domain logic.
 - **Database Migrations:** Whenever EF Core entities or configurations change, create a descriptive migration (`dotnet ef migrations add <MigrationName>`).
+
+## Code Style & Formatting
+
+- **Namespaces & Types:**
+  - Use file-scoped namespaces (`namespace Api.Features.Catalog.Controllers;`) and keep one primary public type per file matching the filename.
+  - Prefer immutable `sealed record` types for Request/Response DTOs.
+- **Controllers & Services:**
+  - Inherit feature controllers from `ApiControllerBase`, use explicit route prefixes (`[Route("api/<feature>")]`), and annotate actions with `[ProducesResponseType]` attributes for accurate OpenAPI schema generation.
+  - Keep controller actions thin; move validation rules, calculations, and persistence calls into feature services.
 
 ## Implemented Features Log
 
-> *Instruction for AI:* When you finish implementing a new domain module, controller, or integration, document its endpoints, entities, and key business rules below.
+> *Instruction for AI:* When you finish implementing a new feature module, integration, or endpoint, document its folder path, key endpoints/entities, and important server-side rules below.
 
-- *(No features documented yet — add entries here as modules are built, e.g., Auth, Products, Orders, etc.)*
+- **Shared Infrastructure (`Shared/`):** Configured `BaseEntity` and `AuditableEntity` (`Shared/Domain/BaseEntity.cs`), `DomainException` hierarchy (`NotFoundException`, `ConflictException`, `BusinessRuleException` in `Shared/Domain/DomainException.cs`), `GlobalExceptionHandler` (`Shared/Api/GlobalExceptionHandler.cs`) mapping domain and unhandled exceptions to RFC 7807 `ProblemDetails` with optional `errorCode` extension, `ApiControllerBase` (`Shared/Api/ApiControllerBase.cs`), and `SharedServiceCollectionExtensions` (`AddSharedServices` / `UseSharedPipeline` in `Shared/Extensions/SharedServiceCollectionExtensions.cs`). Added placeholder `Shared/Persistence/` and `Shared/Storage/` directories.
+- **Feature Modules Scaffolding (`Features/` & `Program.cs`):** Replaced the default `WeatherForecast` template with modular registration (`FeatureModulesExtensions.AddFeatureModules` in `Features/FeatureModulesExtensions.cs`) wired in `Program.cs` alongside `AddSharedServices`, `UseSharedPipeline`, and `MapOpenApi` (Development). Scaffolded domain feature module folders (`Auth`, `Catalog`, `Cart`, `Favorites`, `Orders`, `Profile`), each with `<FeatureName>Module.cs` and `Controllers/`, `Dtos/`, `Services/`, `Entities/` subdirectories.
+- **Health Check (`Features/Health/`):** Implemented `HealthModule` (`AddHealthModule`), `HealthStatusResponse` (`Features/Health/Dtos/HealthStatusResponse.cs`), and `HealthController` (`GET /api/health` returning `200 OK` with `status` and `timestampUtc`). Updated `Api.http` to target `/api/health`.
