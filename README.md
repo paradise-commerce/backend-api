@@ -1,0 +1,94 @@
+# PARADISE — Backend API (`api/`)
+
+Серверна частина (REST API) для фірмового мобільного застосунку бренду вуличного одягу **PARADISE**. Забезпечує бізнес-логіку, роботу з каталогом, замовленнями, бонусами та є єдиним джерелом OpenAPI-контракту для мобільного клієнта.
+
+---
+
+## Технології
+
+- **Платформа:** C#, ASP.NET Core Web API (`.NET 10` / `net10.0`, Controllers)
+- **API-документація:** `Microsoft.AspNetCore.OpenApi` (`10.0.15`) — генерація OpenAPI v1 специфікації в середовищі Development
+- **База даних та ORM (заплановано/підготовлено):** PostgreSQL + Entity Framework Core (`Npgsql`)
+- **Зовнішні інтеграції (заплановано):** JWT / OAuth (Google, Apple), Cloudinary для медіафайлів
+
+---
+
+## Архітектура та структура
+
+Проєкт побудований за модульним принципом (*Vertical Slice / Feature Modules*) із тонкою точкою входу та спільним базовим шаром:
+
+```text
+api/
+├── Program.cs                        # Конфігурація DI, middleware, OpenAPI та маршрутів
+├── Api.csproj                        # Конфігурація .NET 10 проєкту та залежностей
+├── Api.http                          # HTTP-запити для швидкого локального тестування
+├── appsettings.json                  # Базові налаштування
+├── appsettings.Development.json      # Налаштування для розробки
+├── Properties/
+│   └── launchSettings.json           # Профіль запуску (http://localhost:5095)
+├── Shared/                           # Спільна інфраструктура
+│   ├── Api/                          # ApiControllerBase, GlobalExceptionHandler (RFC 7807 ProblemDetails)
+│   ├── Domain/                       # BaseEntity, AuditableEntity, DomainException (NotFound, Conflict, BusinessRule)
+│   ├── Extensions/                   # SharedServiceCollectionExtensions (AddSharedServices, UseSharedPipeline)
+│   ├── Persistence/                  # Підготовлено під AppDbContext, конфігурації та міграції EF Core
+│   └── Storage/                      # Підготовлено під абстракції медіасховища (Local / Cloudinary)
+└── Features/                         # Ізольовані продуктові модулі
+    ├── FeatureModulesExtensions.cs   # Реєстрація всіх модулів (AddFeatureModules)
+    ├── Health/                       # GET /api/health
+    ├── Auth/                         # Авторизація та реєстрація
+    ├── Catalog/                      # Товари, категорії, фільтри, розміри, дропи
+    ├── Cart/                         # Кошик та промокоди
+    ├── Favorites/                    # Обрані товари
+    ├── Orders/                       # Оформлення, трекінг і повернення замовлень
+    └── Profile/                      # Профіль, бонуси та сертифікати
+```
+
+Кожен модуль у `Features/<FeatureName>/` містить власні піддиректорії `Controllers/`, `Dtos/`, `Services/`, `Entities/` та файл `<FeatureName>Module.cs`.
+
+---
+
+## Конвенції та контракти
+
+- **Формат JSON:** стандартний `camelCase` без ручних маперів на клієнті.
+- **DTO:** для запитів і відповідей використовуються незмінні `sealed record` у `Dtos/`, сутності БД напряму не експонуються.
+- **Обробка помилок:** `GlobalExceptionHandler` перетворює доменні та непередбачені винятки на стандартні відповіді RFC 7807 `ProblemDetails` (із опційним полем `errorCode`).
+- **Локалізація та валюта:** `uk-UA`, `UAH` (`₴`).
+
+---
+
+## Реалізовані ендпоінти
+
+- `GET /api/health` — перевірка працездатності API (повертає `200 OK` зі статусом `status` та `timestampUtc`).
+- `GET /openapi/v1.json` — OpenAPI-специфікація (доступна в режимі `Development`, використовується мобільним клієнтом для генерації TypeScript-типів).
+
+---
+
+## Передумови та запуск
+
+### Передумови
+- [.NET 10 SDK](https://dotnet.microsoft.com/download)
+
+### Встановлення та локальний запуск
+
+```bash
+cd api
+dotnet restore
+dotnet watch run
+```
+
+За замовчуванням (згідно з `Properties/launchSettings.json`) сервер запускається на:
+- **HTTP:** `http://localhost:5095`
+
+Для звичайного запуску без hot-reload або перевірки збірки:
+
+```bash
+dotnet run
+dotnet build
+```
+
+### Робота з міграціями EF Core *(після налаштування `AppDbContext`)*
+
+```bash
+dotnet ef migrations add <MigrationName>
+dotnet ef database update
+```

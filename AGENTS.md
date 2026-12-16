@@ -1,3 +1,5 @@
+> **IMPORTANT:** Before doing any task, you MUST read and follow the global project guidelines located at `../AGENTS.md`.
+
 # Backend API Instructions (`api/`)
 
 > **Rule:** The user's direct prompt overrides these instructions. Update this file whenever new libraries, database schemas, architectural patterns, or implemented endpoints/features are added to `api/`.
@@ -24,7 +26,7 @@
   - `Dtos/` — Dedicated Request/Response DTO `record`s so OpenAPI/Swagger accurately reflects the contract for `mobile/`.
   - `Services/` — Feature business logic, pricing/discount calculations, stock validation, and state transitions.
   - `Entities/` — Feature-owned EF Core entities and `IEntityTypeConfiguration<T>` mappings.
-  - Features may import from `Shared/`, but should avoid tight cross-imports between different feature modules (expose explicit module contracts/interfaces when cross-feature reads are required).
+  - **Cross-Feature Data Access & Entities:** Use the classic shared `AppDbContext` with standard EF Core navigation properties across related entities (e.g., referencing `Catalog` `Product` / product variants from `Favorites`, `Cart`, or `Orders` entities) for simpler queries and less boilerplate, while keeping business logic, services, and controllers isolated per feature module (avoid tight coupling between feature `Services/` and `Controllers/`).
 
 ## API Contract & Data Rules
 
