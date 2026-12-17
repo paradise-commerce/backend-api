@@ -1,0 +1,16 @@
+using Api.Features.Auth.Entities;
+using Microsoft.EntityFrameworkCore;
+
+namespace Api.Shared.Persistence;
+
+/// <summary>
+/// Shared EF Core database context across feature modules.
+/// </summary>
+public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
+{
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        base.OnModelCreating(modelBuilder);
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
+    }
+}

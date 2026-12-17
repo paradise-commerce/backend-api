@@ -1,4 +1,6 @@
 using Api.Shared.Api;
+using Api.Shared.Persistence;
+using Microsoft.EntityFrameworkCore;
 
 namespace Api.Shared.Extensions;
 
@@ -7,10 +9,23 @@ namespace Api.Shared.Extensions;
 /// </summary>
 public static class SharedServiceCollectionExtensions
 {
-    public static IServiceCollection AddSharedServices(this IServiceCollection services)
+    public static IServiceCollection AddSharedServices(
+        this IServiceCollection services,
+        IConfiguration configuration)
     {
         services.AddProblemDetails();
         services.AddExceptionHandler<GlobalExceptionHandler>();
+
+        services.AddSingleton<AuditableEntitySaveChangesInterceptor>();
+        services.AddDbContext<AppDbContext>((serviceProvider, options) =>
+        {
+            var connectionString = configuration.GetConnectionString("DefaultConnection")
+                ?? throw new InvalidOperationException("ConnectionStrings:DefaultConnection is not configured.");
+
+            options
+                .UseNpgsql(connectionString)
+                .AddInterceptors(serviceProvider.GetRequiredService<AuditableEntitySaveChangesInterceptor>());
+        });
 
         return services;
     }

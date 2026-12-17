@@ -9,8 +9,8 @@ public class Program
     {
         var builder = WebApplication.CreateBuilder(args);
 
-        builder.Services.AddSharedServices();
-        builder.Services.AddFeatureModules();
+        builder.Services.AddSharedServices(builder.Configuration);
+        builder.Services.AddFeatureModules(builder.Configuration);
         builder.Services.AddControllers();
         builder.Services.AddOpenApi();
 

@@ -7,7 +7,7 @@
 ## Tech Stack & Core Libraries
 
 - **Framework:** C#, ASP.NET Core Web API (`.NET 10`, `net10.0`, Controllers).
-- **Database & ORM:** PostgreSQL with Entity Framework Core (`Npgsql`) — *(to be configured in `Shared/Persistence/` when persistence is added)*.
+- **Database & ORM:** PostgreSQL with Entity Framework Core (`Npgsql.EntityFrameworkCore.PostgreSQL`), configured via `AppDbContext` and `AuditableEntitySaveChangesInterceptor` in `Shared/Persistence/`.
 - **API Documentation:** ASP.NET Core OpenAPI (`Microsoft.AspNetCore.OpenApi`) / Swagger (enabled in Development; consumed by `mobile/` via `openapi-typescript`).
 - **Media Storage & Auth:** Document external integrations here once configured (e.g., Cloudinary, JWT, OAuth).
 

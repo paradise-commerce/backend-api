@@ -8,8 +8,8 @@
 
 - **Платформа:** C#, ASP.NET Core Web API (`.NET 10` / `net10.0`, Controllers)
 - **API-документація:** `Microsoft.AspNetCore.OpenApi` (`10.0.15`) — генерація OpenAPI v1 специфікації в середовищі Development
-- **База даних та ORM (заплановано/підготовлено):** PostgreSQL + Entity Framework Core (`Npgsql`)
 - **Зовнішні інтеграції (заплановано):** JWT / OAuth (Google, Apple), Cloudinary для медіафайлів
+- **База даних та ORM:** PostgreSQL + Entity Framework Core (`Npgsql.EntityFrameworkCore.PostgreSQL` `10.0.0`, `AppDbContext` у `Shared/Persistence/`)
 
 ---
 

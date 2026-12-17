@@ -13,11 +13,13 @@ namespace Api.Features;
 /// </summary>
 public static class FeatureModulesExtensions
 {
-    public static IServiceCollection AddFeatureModules(this IServiceCollection services)
+    public static IServiceCollection AddFeatureModules(
+        this IServiceCollection services,
+        IConfiguration configuration)
     {
         services
             .AddHealthModule()
-            .AddAuthModule()
+            .AddAuthModule(configuration)
             .AddCatalogModule()
             .AddCartModule()
             .AddFavoritesModule()
