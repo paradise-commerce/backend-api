@@ -1,4 +1,5 @@
 using Api.Features.Auth.Dtos;
+using Api.Features.Auth.Entities;
 
 namespace Api.Features.Auth.Services;
 
@@ -26,6 +27,12 @@ public interface IAuthService
 
     Task LogoutAllAsync(
         Guid userId,
+        CancellationToken cancellationToken = default);
+
+    Task<AuthResponse> OAuthLoginAsync(
+        ExternalAuthProvider provider,
+        OAuthLoginRequest request,
+        ClientRequestMetadata metadata,
         CancellationToken cancellationToken = default);
 
     Task<AuthUserResponse> GetCurrentUserAsync(

@@ -26,4 +26,6 @@ public sealed class User : AuditableEntity
     public DateTime? LastLoginAtUtc { get; set; }
 
     public ICollection<RefreshToken> RefreshTokens { get; } = [];
+
+    public ICollection<ExternalLogin> ExternalLogins { get; } = [];
 }

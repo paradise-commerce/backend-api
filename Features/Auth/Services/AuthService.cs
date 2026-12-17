@@ -14,6 +14,7 @@ internal sealed class AuthService(
     AppDbContext dbContext,
     ITokenService tokenService,
     IGuestSessionService guestSessionService,
+    IEnumerable<IOAuthTokenVerifier> oauthVerifiers,
     IPasswordHasher<User> passwordHasher,
     IOptions<JwtOptions> jwtOptions,
     ILogger<AuthService> logger) : IAuthService
@@ -84,6 +85,7 @@ internal sealed class AuthService(
         var normalizedEmail = NormalizeEmail(request.Email);
 
         var user = await dbContext.Users
+            .Include(u => u.ExternalLogins)
             .FirstOrDefaultAsync(u => u.NormalizedEmail == normalizedEmail, cancellationToken);
 
         if (user is null || string.IsNullOrWhiteSpace(user.PasswordHash))
@@ -124,6 +126,83 @@ internal sealed class AuthService(
         return response;
     }
 
+    public async Task<AuthResponse> OAuthLoginAsync(
+        ExternalAuthProvider provider,
+        OAuthLoginRequest request,
+        ClientRequestMetadata metadata,
+        CancellationToken cancellationToken = default)
+    {
+        var verifier = oauthVerifiers.FirstOrDefault(v => v.Provider == provider)
+            ?? throw new BusinessRuleException($"Unsupported OAuth provider: {provider}.", "unsupported_oauth_provider");
+
+        var payload = await verifier.VerifyAsync(request.IdToken, cancellationToken);
+        var utcNow = DateTime.UtcNow;
+
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+
+        var externalLogin = await dbContext.ExternalLogins
+            .Include(el => el.User)
+            .ThenInclude(u => u.ExternalLogins)
+            .FirstOrDefaultAsync(
+                el => el.Provider == provider && el.ProviderSubject == payload.Subject,
+                cancellationToken);
+
+        User user;
+        if (externalLogin is not null)
+        {
+            user = externalLogin.User;
+            EnsureUserIsActive(user);
+
+            if (string.IsNullOrWhiteSpace(user.Email) && !string.IsNullOrWhiteSpace(payload.Email))
+            {
+                user.Email = payload.Email.Trim();
+                user.NormalizedEmail = NormalizeEmail(payload.Email);
+            }
+
+            if (payload.EmailVerified)
+            {
+                user.EmailVerified = true;
+            }
+
+            user.FirstName ??= NormalizeOptional(request.FirstName) ?? NormalizeOptional(payload.FirstName);
+            user.LastName ??= NormalizeOptional(request.LastName) ?? NormalizeOptional(payload.LastName);
+        }
+        else
+        {
+            user = await FindOrCreateUserForOAuthAsync(provider, payload, request, cancellationToken);
+        }
+
+        user.LastLoginAtUtc = utcNow;
+
+        try
+        {
+            await dbContext.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException ex) when (IsUniqueConstraintViolation(ex))
+        {
+            throw new ConflictException(
+                "An account conflict occurred during external sign-in. Please try again.",
+                "oauth_account_conflict");
+        }
+
+        var guestMerge = await guestSessionService.TryMergeDuringAuthAsync(
+            request.GuestToken,
+            user.Id,
+            cancellationToken);
+
+        var response = IssueAuthTokens(
+            user,
+            authProvider: provider.ToString().ToLowerInvariant(),
+            metadata,
+            guestMerge,
+            utcNow);
+
+        await dbContext.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+
+        return response;
+    }
+
     public async Task<AuthResponse> RefreshAsync(
         RefreshTokenRequest request,
         ClientRequestMetadata metadata,
@@ -134,6 +213,7 @@ internal sealed class AuthService(
 
         var existingToken = await dbContext.RefreshTokens
             .Include(rt => rt.User)
+            .ThenInclude(u => u.ExternalLogins)
             .FirstOrDefaultAsync(rt => rt.TokenHash == tokenHash, cancellationToken);
 
         if (existingToken is null)
@@ -246,6 +326,7 @@ internal sealed class AuthService(
     {
         var user = await dbContext.Users
             .AsNoTracking()
+            .Include(u => u.ExternalLogins)
             .FirstOrDefaultAsync(u => u.Id == userId, cancellationToken)
             ?? throw new NotFoundException("User account was not found.", "user_not_found");
 
@@ -288,6 +369,60 @@ internal sealed class AuthService(
         // Revoke active refresh tokens so existing sessions must re-authenticate after password change.
         await RevokeAllActiveTokensAsync(userId, DateTime.UtcNow, cancellationToken);
         await dbContext.SaveChangesAsync(cancellationToken);
+    }
+
+    private async Task<User> FindOrCreateUserForOAuthAsync(
+        ExternalAuthProvider provider,
+        OAuthUserPayload payload,
+        OAuthLoginRequest request,
+        CancellationToken cancellationToken)
+    {
+        User? user = null;
+        var normalizedEmail = !string.IsNullOrWhiteSpace(payload.Email)
+            ? NormalizeEmail(payload.Email)
+            : null;
+
+        if (payload.EmailVerified && normalizedEmail is not null)
+        {
+            user = await dbContext.Users
+                .Include(u => u.ExternalLogins)
+                .FirstOrDefaultAsync(u => u.NormalizedEmail == normalizedEmail, cancellationToken);
+        }
+
+        if (user is not null)
+        {
+            EnsureUserIsActive(user);
+            user.EmailVerified = true;
+            user.FirstName ??= NormalizeOptional(request.FirstName) ?? NormalizeOptional(payload.FirstName);
+            user.LastName ??= NormalizeOptional(request.LastName) ?? NormalizeOptional(payload.LastName);
+        }
+        else
+        {
+            user = new User
+            {
+                Email = payload.Email?.Trim(),
+                NormalizedEmail = normalizedEmail,
+                EmailVerified = payload.EmailVerified,
+                FirstName = NormalizeOptional(request.FirstName) ?? NormalizeOptional(payload.FirstName),
+                LastName = NormalizeOptional(request.LastName) ?? NormalizeOptional(payload.LastName),
+                IsActive = true
+            };
+
+            dbContext.Users.Add(user);
+        }
+
+        var externalLogin = new ExternalLogin
+        {
+            User = user,
+            Provider = provider,
+            ProviderSubject = payload.Subject,
+            ProviderEmail = payload.Email?.Trim()
+        };
+
+        user.ExternalLogins.Add(externalLogin);
+        dbContext.ExternalLogins.Add(externalLogin);
+
+        return user;
     }
 
     private AuthResponse IssueAuthTokens(
@@ -340,6 +475,12 @@ internal sealed class AuthService(
 
     private static AuthUserResponse MapUser(User user)
     {
+        var providers = user.ExternalLogins
+            .Select(el => el.Provider.ToString())
+            .Distinct(StringComparer.Ordinal)
+            .OrderBy(p => p, StringComparer.Ordinal)
+            .ToArray();
+
         return new AuthUserResponse(
             Id: user.Id,
             Email: user.Email,
@@ -348,6 +489,7 @@ internal sealed class AuthService(
             PhoneNumber: user.PhoneNumber,
             EmailVerified: user.EmailVerified,
             HasPassword: !string.IsNullOrWhiteSpace(user.PasswordHash),
+            LinkedProviders: providers,
             CreatedAtUtc: user.CreatedAtUtc,
             LastLoginAtUtc: user.LastLoginAtUtc);
     }

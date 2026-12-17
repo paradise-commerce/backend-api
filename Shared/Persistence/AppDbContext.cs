@@ -10,6 +10,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
 {
     public DbSet<User>          Users          => Set<User>();
     public DbSet<RefreshToken>  RefreshTokens  => Set<RefreshToken>();
+    public DbSet<ExternalLogin> ExternalLogins => Set<ExternalLogin>();
     public DbSet<GuestSession>  GuestSessions  => Set<GuestSession>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)

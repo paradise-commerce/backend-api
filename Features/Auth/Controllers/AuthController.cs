@@ -43,6 +43,46 @@ public sealed class AuthController(
     }
 
     [AllowAnonymous]
+    [HttpPost("oauth/google")]
+    [ProducesResponseType<AuthResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status422UnprocessableEntity)]
+    public async Task<ActionResult<AuthResponse>> LoginWithGoogle(
+        [FromBody] OAuthLoginRequest request,
+        CancellationToken cancellationToken)
+    {
+        var response = await authService.OAuthLoginAsync(
+            ExternalAuthProvider.Google,
+            request,
+            GetClientMetadata(),
+            cancellationToken);
+
+        return Ok(response);
+    }
+
+    [AllowAnonymous]
+    [HttpPost("oauth/apple")]
+    [ProducesResponseType<AuthResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status422UnprocessableEntity)]
+    public async Task<ActionResult<AuthResponse>> LoginWithApple(
+        [FromBody] OAuthLoginRequest request,
+        CancellationToken cancellationToken)
+    {
+        var response = await authService.OAuthLoginAsync(
+            ExternalAuthProvider.Apple,
+            request,
+            GetClientMetadata(),
+            cancellationToken);
+
+        return Ok(response);
+    }
+
+    [AllowAnonymous]
     [HttpPost("refresh")]
     [ProducesResponseType<AuthResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]

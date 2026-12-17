@@ -9,7 +9,7 @@
 - **Платформа:** C#, ASP.NET Core Web API (`.NET 10` / `net10.0`, Controllers)
 - **API-документація:** `Microsoft.AspNetCore.OpenApi` (`10.0.15`) — генерація OpenAPI v1 специфікації в середовищі Development
 - **База даних та ORM:** PostgreSQL + Entity Framework Core (`Npgsql.EntityFrameworkCore.PostgreSQL` `10.0.0`, `AppDbContext` у `Shared/Persistence/`)
-- **Автентифікація:** JWT Bearer (`Microsoft.AspNetCore.Authentication.JwtBearer`)
+- **Автентифікація:** JWT Bearer (`Microsoft.AspNetCore.Authentication.JwtBearer`), Google ID Token (`Google.Apis.Auth`), Apple Sign-In OIDC (`Microsoft.IdentityModel.Protocols.OpenIdConnect`)
 - **Зовнішні інтеграції (заплановано):** Cloudinary для медіафайлів
 
 ---
@@ -64,6 +64,8 @@ api/
 - **Auth (`/api/auth/*`):**
   - `POST /api/auth/register` — реєстрація за email і паролем (з опційним мерджем `guestToken`)
   - `POST /api/auth/login` — вхід за email і паролем (з опційним мерджем `guestToken`)
+  - `POST /api/auth/oauth/google` — вхід / реєстрація через Google ID Token
+  - `POST /api/auth/oauth/apple` — вхід / реєстрація через Apple ID Token
   - `POST /api/auth/refresh` — ротація refresh-токена (з виявленням повторного використання)
   - `POST /api/auth/logout` та `POST /api/auth/logout-all` — відкликання поточної або всіх сесій
   - `GET /api/auth/me` — дані поточного авторизованого користувача

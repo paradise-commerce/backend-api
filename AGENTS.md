@@ -9,7 +9,7 @@
 - **Framework:** C#, ASP.NET Core Web API (`.NET 10`, `net10.0`, Controllers).
 - **Database & ORM:** PostgreSQL with Entity Framework Core (`Npgsql.EntityFrameworkCore.PostgreSQL`), configured via `AppDbContext` and `AuditableEntitySaveChangesInterceptor` in `Shared/Persistence/`.
 - **API Documentation:** ASP.NET Core OpenAPI (`Microsoft.AspNetCore.OpenApi`) / Swagger (enabled in Development; consumed by `mobile/` via `openapi-typescript`).
-- **Media Storage & Auth:** JWT Bearer (`Microsoft.AspNetCore.Authentication.JwtBearer`)
+- **Media Storage & Auth:** JWT Bearer (`Microsoft.AspNetCore.Authentication.JwtBearer`), Google ID token verification (`Google.Apis.Auth`), and Apple ID token verification via OpenID Connect JWKS (`Microsoft.IdentityModel.Protocols.OpenIdConnect`). Cloudinary/media storage to be documented once configured.
 
 ## Architecture & Directory Structure
 

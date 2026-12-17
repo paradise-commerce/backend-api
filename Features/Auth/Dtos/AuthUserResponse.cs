@@ -8,5 +8,6 @@ public sealed record AuthUserResponse(
     string? PhoneNumber,
     bool EmailVerified,
     bool HasPassword,
+    IReadOnlyList<string> LinkedProviders,
     DateTime CreatedAtUtc,
     DateTime? LastLoginAtUtc);
