@@ -1,4 +1,5 @@
 using Api.Shared.Api;
+using Api.Shared.Auth;
 using Api.Shared.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -15,6 +16,9 @@ public static class SharedServiceCollectionExtensions
     {
         services.AddProblemDetails();
         services.AddExceptionHandler<GlobalExceptionHandler>();
+
+        services.AddHttpContextAccessor();
+        services.AddScoped<ICurrentUser, CurrentUser>();
 
         services.AddSingleton<AuditableEntitySaveChangesInterceptor>();
         services.AddDbContext<AppDbContext>((serviceProvider, options) =>

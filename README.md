@@ -8,8 +8,9 @@
 
 - **Платформа:** C#, ASP.NET Core Web API (`.NET 10` / `net10.0`, Controllers)
 - **API-документація:** `Microsoft.AspNetCore.OpenApi` (`10.0.15`) — генерація OpenAPI v1 специфікації в середовищі Development
-- **Зовнішні інтеграції (заплановано):** JWT / OAuth (Google, Apple), Cloudinary для медіафайлів
 - **База даних та ORM:** PostgreSQL + Entity Framework Core (`Npgsql.EntityFrameworkCore.PostgreSQL` `10.0.0`, `AppDbContext` у `Shared/Persistence/`)
+- **Автентифікація:** JWT Bearer (`Microsoft.AspNetCore.Authentication.JwtBearer`)
+- **Зовнішні інтеграції (заплановано):** Cloudinary для медіафайлів
 
 ---
 
@@ -60,6 +61,13 @@ api/
 
 - `GET /api/health` — перевірка працездатності API (повертає `200 OK` зі статусом `status` та `timestampUtc`).
 - `GET /openapi/v1.json` — OpenAPI-специфікація (доступна в режимі `Development`, використовується мобільним клієнтом для генерації TypeScript-типів).
+- **Auth (`/api/auth/*`):**
+  - `POST /api/auth/register` — реєстрація за email і паролем (з опційним мерджем `guestToken`)
+  - `POST /api/auth/login` — вхід за email і паролем (з опційним мерджем `guestToken`)
+  - `POST /api/auth/refresh` — ротація refresh-токена (з виявленням повторного використання)
+  - `POST /api/auth/logout` та `POST /api/auth/logout-all` — відкликання поточної або всіх сесій
+  - `GET /api/auth/me` — дані поточного авторизованого користувача
+  - `POST /api/auth/change-password` — зміна або встановлення пароля
 
 ---
 

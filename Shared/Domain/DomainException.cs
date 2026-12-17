@@ -24,3 +24,9 @@ public sealed class ConflictException(string message, string? errorCode = "confl
 
 public sealed class BusinessRuleException(string message, string? errorCode = "business_rule_violation")
     : DomainException(message, StatusCodes.Status422UnprocessableEntity, "Business rule violation", errorCode);
+
+public sealed class UnauthorizedException(string message, string? errorCode = "unauthorized")
+    : DomainException(message, StatusCodes.Status401Unauthorized, "Unauthorized", errorCode);
+
+public sealed class ForbiddenException(string message, string? errorCode = "forbidden")
+    : DomainException(message, StatusCodes.Status403Forbidden, "Forbidden", errorCode);

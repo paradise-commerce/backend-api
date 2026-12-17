@@ -23,6 +23,7 @@ public class Program
             app.MapOpenApi();
         }
 
+        app.UseAuthentication();
         app.UseAuthorization();
         app.MapControllers();
 
