@@ -68,6 +68,7 @@ api/
   - `POST /api/auth/logout` та `POST /api/auth/logout-all` — відкликання поточної або всіх сесій
   - `GET /api/auth/me` — дані поточного авторизованого користувача
   - `POST /api/auth/change-password` — зміна або встановлення пароля
+  - `POST /api/auth/guest` та `POST /api/auth/guest/merge` — створення та мердж гостьової сесії
 
 ---
 

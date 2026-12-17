@@ -1,4 +1,5 @@
 using Api.Features.Auth.Dtos;
+using Api.Features.Auth.Entities;
 using Api.Features.Auth.Services;
 using Api.Shared.Api;
 using Api.Shared.Auth;
@@ -10,6 +11,7 @@ namespace Api.Features.Auth.Controllers;
 [Route("api/auth")]
 public sealed class AuthController(
     IAuthService authService,
+    IGuestSessionService guestSessionService,
     ICurrentUser currentUser) : ApiControllerBase
 {
     [AllowAnonymous]
@@ -105,6 +107,36 @@ public sealed class AuthController(
     {
         await authService.ChangePasswordAsync(currentUser.GetRequiredUserId(), request, cancellationToken);
         return NoContent();
+    }
+
+    [AllowAnonymous]
+    [HttpPost("guest")]
+    [ProducesResponseType<GuestSessionResponse>(StatusCodes.Status201Created)]
+    public async Task<ActionResult<GuestSessionResponse>> CreateGuestSession(CancellationToken cancellationToken)
+    {
+        var deviceInfo = Request.Headers.UserAgent.ToString();
+        var session = await guestSessionService.CreateGuestSessionAsync(deviceInfo, cancellationToken);
+        return StatusCode(StatusCodes.Status201Created, session);
+    }
+
+    [Authorize]
+    [HttpPost("guest/merge")]
+    [ProducesResponseType<GuestMergeSummaryResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status422UnprocessableEntity)]
+    public async Task<ActionResult<GuestMergeSummaryResponse>> MergeGuestSession(
+        [FromBody] MergeGuestSessionRequest request,
+        CancellationToken cancellationToken)
+    {
+        var result = await guestSessionService.MergeExplicitAsync(
+            request.GuestToken,
+            currentUser.GetRequiredUserId(),
+            cancellationToken);
+
+        return Ok(result);
     }
 
     private ClientRequestMetadata GetClientMetadata()

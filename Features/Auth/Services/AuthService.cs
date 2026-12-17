@@ -13,6 +13,7 @@ namespace Api.Features.Auth.Services;
 internal sealed class AuthService(
     AppDbContext dbContext,
     ITokenService tokenService,
+    IGuestSessionService guestSessionService,
     IPasswordHasher<User> passwordHasher,
     IOptions<JwtOptions> jwtOptions,
     ILogger<AuthService> logger) : IAuthService
@@ -63,7 +64,12 @@ internal sealed class AuthService(
             throw new ConflictException("An account with this email already exists.", "email_already_exists");
         }
 
-        var response = IssueAuthTokens(user, authProvider: "password", metadata, utcNow);
+        var guestMerge = await guestSessionService.TryMergeDuringAuthAsync(
+            request.GuestToken,
+            user.Id,
+            cancellationToken);
+
+        var response = IssueAuthTokens(user, authProvider: "password", metadata, guestMerge, utcNow);
         await dbContext.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
@@ -106,7 +112,12 @@ internal sealed class AuthService(
 
         await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
 
-        var response = IssueAuthTokens(user, authProvider: "password", metadata, utcNow);
+        var guestMerge = await guestSessionService.TryMergeDuringAuthAsync(
+            request.GuestToken,
+            user.Id,
+            cancellationToken);
+
+        var response = IssueAuthTokens(user, authProvider: "password", metadata, guestMerge, utcNow);
         await dbContext.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
@@ -283,6 +294,7 @@ internal sealed class AuthService(
         User user,
         string authProvider,
         ClientRequestMetadata metadata,
+        GuestMergeSummaryResponse? guestMerge,
         DateTime utcNow)
     {
         var accessToken = tokenService.CreateAccessToken(user, authProvider);
@@ -307,7 +319,8 @@ internal sealed class AuthService(
             RefreshToken: rawRefreshToken,
             RefreshTokenExpiresAtUtc: refreshExpiresAtUtc,
             TokenType: "Bearer",
-            User: MapUser(user));
+            User: MapUser(user),
+            GuestMerge: guestMerge);
     }
 
     private async Task RevokeAllActiveTokensAsync(

@@ -6,4 +6,5 @@ public sealed record AuthResponse(
     string RefreshToken,
     DateTime RefreshTokenExpiresAtUtc,
     string TokenType,
-    AuthUserResponse User);
+    AuthUserResponse User,
+    GuestMergeSummaryResponse? GuestMerge = null);

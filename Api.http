@@ -4,6 +4,10 @@
 GET {{Api_HostAddress}}/api/health
 Accept: application/json
 
+### Create guest session
+POST {{Api_HostAddress}}/api/auth/guest
+Accept: application/json
+
 ### Register user
 POST {{Api_HostAddress}}/api/auth/register
 Content-Type: application/json

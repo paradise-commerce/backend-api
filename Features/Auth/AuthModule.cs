@@ -17,6 +17,7 @@ public static class AuthModule
         IConfiguration configuration)
     {
         services.Configure<JwtOptions>(configuration.GetSection(JwtOptions.SectionName));
+        services.Configure<GuestSessionOptions>(configuration.GetSection(GuestSessionOptions.SectionName));
 
         var jwtOptions = configuration.GetSection(JwtOptions.SectionName).Get<JwtOptions>() ?? new JwtOptions();
 
@@ -44,6 +45,8 @@ public static class AuthModule
         services.AddSingleton<IPasswordHasher<User>, PasswordHasher<User>>();
         services.AddSingleton<ITokenService, TokenService>();
 
+        services.AddScoped<IGuestSessionService, GuestSessionService>();
+        services.AddScoped<IGuestSessionResolver>(sp => sp.GetRequiredService<IGuestSessionService>());
         services.AddScoped<IAuthService, AuthService>();
 
         return services;
