@@ -7,6 +7,8 @@ public class Program
 {
     public static void Main(string[] args)
     {
+        DotEnvLoader.LoadIfExists();
+
         var builder = WebApplication.CreateBuilder(args);
 
         builder.Services.AddSharedServices(builder.Configuration);
