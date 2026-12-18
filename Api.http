@@ -47,3 +47,26 @@ Accept: application/json
 ### Currencies & rates
 GET {{Api_HostAddress}}/api/currencies
 Accept: application/json
+
+### Catalog categories
+GET {{Api_HostAddress}}/api/catalog/categories
+Accept: application/json
+
+### Catalog products (default base currency)
+GET {{Api_HostAddress}}/api/catalog/products?page=1&pageSize=20&sortBy=Featured
+Accept: application/json
+
+### Catalog products (EUR via X-Currency with filters)
+GET {{Api_HostAddress}}/api/catalog/products?categorySlug=night&sizes=S&sizes=M&inStockOnly=true&sortBy=PriceAsc
+X-Currency: EUR
+Accept: application/json
+
+### Catalog product details by id or slug
+GET {{Api_HostAddress}}/api/catalog/products/hight-hoodie
+X-Currency: USD
+Accept: application/json
+
+### Catalog prices only (lightweight currency switch)
+GET {{Api_HostAddress}}/api/catalog/prices?categorySlug=night
+X-Currency: USD
+Accept: application/json

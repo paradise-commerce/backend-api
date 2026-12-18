@@ -73,6 +73,11 @@ api/
   - `POST /api/auth/guest` та `POST /api/auth/guest/merge` — створення та мердж гостьової сесії
 - **Currencies (`/api/currencies`):**
   - `GET /api/currencies` — підтримувані валюти та актуальні курси НБУ (синхронізуються фоновою задачею)
+- **Catalog (`/api/catalog/*`):**
+  - `GET /api/catalog/products` — пагінований список товарів із фільтраціями (категорія/дроп, пошук, розміри, кольори, діапазон цін, наявність, featured) і сортуванням; підтримує заголовок `X-Currency`
+  - `GET /api/catalog/products/{idOrSlug}` — детальна інформація про товар за `id` або `slug` (з кольорами, зображеннями, розмірами та ціною в `X-Currency`)
+  - `GET /api/catalog/products/{idOrSlug}/price` та `GET /api/catalog/prices` — легковісне отримання лише цін (у т.ч. перевизначень для кольорів) при зміні валюти без повторного завантаження товарів
+  - `GET /api/catalog/categories` — дерево активних категорій / дропів
 
 ---
 

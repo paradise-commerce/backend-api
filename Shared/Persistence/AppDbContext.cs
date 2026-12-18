@@ -1,4 +1,6 @@
 using Api.Features.Auth.Entities;
+using Api.Features.Catalog.Categories.Entities;
+using Api.Features.Catalog.Entities;
 using Api.Features.Currencies.Entities;
 using Microsoft.EntityFrameworkCore;
 
@@ -14,6 +16,12 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<ExternalLogin> ExternalLogins => Set<ExternalLogin>();
     public DbSet<GuestSession>  GuestSessions  => Set<GuestSession>();
 
+    public DbSet<Category>            Categories           => Set<Category>();
+    public DbSet<Product>             Products             => Set<Product>();
+    public DbSet<ProductCategory>     ProductCategories    => Set<ProductCategory>();
+    public DbSet<ProductPrice>        ProductPrices        => Set<ProductPrice>();
+    public DbSet<ProductColorVariant> ProductColorVariants => Set<ProductColorVariant>();
+    public DbSet<ProductStockItem>    ProductStockItems    => Set<ProductStockItem>();
     public DbSet<ExchangeRate>        ExchangeRates        => Set<ExchangeRate>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
