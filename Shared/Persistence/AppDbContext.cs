@@ -1,4 +1,5 @@
 using Api.Features.Auth.Entities;
+using Api.Features.Currencies.Entities;
 using Microsoft.EntityFrameworkCore;
 
 namespace Api.Shared.Persistence;
@@ -12,6 +13,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<RefreshToken>  RefreshTokens  => Set<RefreshToken>();
     public DbSet<ExternalLogin> ExternalLogins => Set<ExternalLogin>();
     public DbSet<GuestSession>  GuestSessions  => Set<GuestSession>();
+
+    public DbSet<ExchangeRate>        ExchangeRates        => Set<ExchangeRate>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

@@ -43,3 +43,7 @@ Accept: application/json
 GET {{Api_HostAddress}}/api/auth/me
 Authorization: Bearer <replace-with-access-token>
 Accept: application/json
+
+### Currencies & rates
+GET {{Api_HostAddress}}/api/currencies
+Accept: application/json

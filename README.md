@@ -71,6 +71,8 @@ api/
   - `GET /api/auth/me` — дані поточного авторизованого користувача
   - `POST /api/auth/change-password` — зміна або встановлення пароля
   - `POST /api/auth/guest` та `POST /api/auth/guest/merge` — створення та мердж гостьової сесії
+- **Currencies (`/api/currencies`):**
+  - `GET /api/currencies` — підтримувані валюти та актуальні курси НБУ (синхронізуються фоновою задачею)
 
 ---
 
