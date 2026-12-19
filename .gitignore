@@ -1,0 +1,89 @@
+# Learn more https://docs.github.com/en/get-started/getting-started-with-git/ignoring-files
+
+# dependencies
+node_modules/
+
+# Expo
+.expo/
+dist/
+web-build/
+expo-env.d.ts
+
+# Native
+.kotlin/
+*.orig.*
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+
+# Metro
+.metro-health-check*
+
+# debug
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+
+# macOS
+.DS_Store
+*.pem
+
+# local env files
+.env
+.env*.local
+
+# typescript
+*.tsbuildinfo
+
+# generated native folders
+/ios
+/android
+
+# IDE
+.idea/
+.vs/
+*.user
+*.rsuser
+*.suo
+*.userosscache
+*.sln.docstates
+*.slnx.docstates
+*.DotSettings.user
+
+# Windows
+Thumbs.db
+desktop.ini
+
+# .NET / ASP.NET Core (api)
+[Bb]in/
+[Oo]bj/
+out/
+[Pp]ublish/
+artifacts/
+*.nupkg
+*.snupkg
+
+# .NET tests & coverage
+[Tt]est[Rr]esult*/
+[Bb]uild[Ll]og.*
+*.trx
+*.coverage
+*.coveragexml
+coverage/
+BenchmarkDotNet.Artifacts/
+
+# Logs, temp & local data/secrets
+[Ll]og/
+[Ll]ogs/
+*.log
+*.tmp
+*.bak
+*.pfx
+*.db
+*.sqlite
+*.sqlite3
+appsettings.Local.json
+appsettings.*.Local.json
+appsettings.*.local.json
