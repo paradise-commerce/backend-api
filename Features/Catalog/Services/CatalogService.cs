@@ -24,12 +24,12 @@ internal sealed class CatalogService(
             throw new DomainException("Page must be greater than or equal to 1.", StatusCodes.Status400BadRequest, "Invalid query", "invalid_page");
         }
 
-        if (query.MinPrice is < 0 || query.MaxPrice is < 0)
+        if (query.MinPrice < 0 || query.MaxPrice < 0)
         {
             throw new DomainException("Price filters cannot be negative.", StatusCodes.Status400BadRequest, "Invalid query", "invalid_price_filter");
         }
 
-        if (query.MinPrice.HasValue && query.MaxPrice.HasValue && query.MinPrice.Value > query.MaxPrice.Value)
+        if (query.MinPrice > query.MaxPrice)
         {
             throw new DomainException("MinPrice cannot exceed MaxPrice.", StatusCodes.Status400BadRequest, "Invalid query", "invalid_price_range");
         }
@@ -54,16 +54,14 @@ internal sealed class CatalogService(
         {
             var minBase = conversion.ToBaseAmount(query.MinPrice.Value);
             productsQuery = productsQuery.Where(p =>
-                p.Prices.Any(pp => pp.IsActive && pp.Amount >= minBase) ||
-                p.ColorVariants.Any(cv => cv.IsActive && cv.OverridePriceAmount != null && cv.OverridePriceAmount >= minBase));
+                p.Prices.Any(pp => pp.IsActive && pp.Amount >= minBase));
         }
 
         if (query.MaxPrice.HasValue)
         {
             var maxBase = conversion.ToBaseAmount(query.MaxPrice.Value);
             productsQuery = productsQuery.Where(p =>
-                p.Prices.Any(pp => pp.IsActive && pp.Amount <= maxBase) ||
-                p.ColorVariants.Any(cv => cv.IsActive && cv.OverridePriceAmount != null && cv.OverridePriceAmount <= maxBase));
+                p.Prices.Any(pp => pp.IsActive && pp.Amount <= maxBase));
         }
 
         var totalCount = await productsQuery.CountAsync(cancellationToken);
@@ -151,17 +149,17 @@ internal sealed class CatalogService(
             {
                 p.Id,
                 ActivePrice = p.Prices
-                    .Where(pp => pp.IsActive)
+                    .Where(pp => pp.IsActive && pp.ColorVariantId == null)
                     .Select(pp => new { pp.Amount, pp.CompareAtAmount })
                     .FirstOrDefault(),
-                ColorOverrides = p.ColorVariants
-                    .Where(cv => cv.IsActive && cv.OverridePriceAmount != null)
-                    .OrderBy(cv => cv.SortOrder)
-                    .Select(cv => new
+                ColorOverrides = p.Prices
+                    .Where(pp => pp.IsActive && pp.ColorVariantId != null)
+                    .OrderBy(pp => pp.ColorVariant!.SortOrder)
+                    .Select(pp => new
                     {
-                        cv.Id,
-                        Amount = cv.OverridePriceAmount!.Value,
-                        cv.OverrideCompareAtPriceAmount
+                        ColorId = pp.ColorVariantId!.Value,
+                        pp.Amount,
+                        pp.CompareAtAmount
                     })
                     .ToList()
             })
@@ -174,8 +172,8 @@ internal sealed class CatalogService(
                 conversion.Convert(row.ActivePrice!.Amount, row.ActivePrice.CompareAtAmount),
                 row.ColorOverrides
                     .Select(co => new ColorPriceOverrideDto(
-                        co.Id,
-                        conversion.Convert(co.Amount, co.OverrideCompareAtPriceAmount)))
+                        co.ColorId,
+                        conversion.Convert(co.Amount, co.CompareAtAmount)))
                     .ToList()))
             .ToList();
 
@@ -204,17 +202,17 @@ internal sealed class CatalogService(
             {
                 p.Id,
                 ActivePrice = p.Prices
-                    .Where(pp => pp.IsActive)
+                    .Where(pp => pp.IsActive && pp.ColorVariantId == null)
                     .Select(pp => new { pp.Amount, pp.CompareAtAmount })
                     .FirstOrDefault(),
-                ColorOverrides = p.ColorVariants
-                    .Where(cv => cv.IsActive && cv.OverridePriceAmount != null)
-                    .OrderBy(cv => cv.SortOrder)
-                    .Select(cv => new
+                ColorOverrides = p.Prices
+                    .Where(pp => pp.IsActive && pp.ColorVariantId != null)
+                    .OrderBy(pp => pp.ColorVariant!.SortOrder)
+                    .Select(pp => new
                     {
-                        cv.Id,
-                        Amount = cv.OverridePriceAmount!.Value,
-                        cv.OverrideCompareAtPriceAmount
+                        ColorId = pp.ColorVariantId!.Value,
+                        pp.Amount,
+                        pp.CompareAtAmount
                     })
                     .ToList()
             })
@@ -233,8 +231,8 @@ internal sealed class CatalogService(
             conversion.Convert(baseAmount, baseCompareAt),
             priceRow.ColorOverrides
                 .Select(co => new ColorPriceOverrideDto(
-                    co.Id,
-                    conversion.Convert(co.Amount, co.OverrideCompareAtPriceAmount)))
+                    co.ColorId,
+                    conversion.Convert(co.Amount, co.CompareAtAmount)))
                 .ToList());
     }
 
@@ -356,11 +354,17 @@ internal sealed class CatalogService(
                 .OrderByDescending(p => p.CreatedAtUtc)
                 .ThenBy(p => p.Id),
             ProductSortBy.PriceAsc => query
-                .OrderBy(p => p.Prices.Where(pp => pp.IsActive).Select(pp => (decimal?)pp.Amount).FirstOrDefault() ?? 0m)
+                .OrderBy(p => p.Prices
+                    .Where(pp => pp.IsActive && pp.ColorVariantId == null)
+                    .Select(pp => (decimal?)pp.Amount)
+                    .FirstOrDefault() ?? 0m)
                 .ThenBy(p => p.SortOrder)
                 .ThenBy(p => p.Id),
             ProductSortBy.PriceDesc => query
-                .OrderByDescending(p => p.Prices.Where(pp => pp.IsActive).Select(pp => (decimal?)pp.Amount).FirstOrDefault() ?? 0m)
+                .OrderByDescending(p => p.Prices
+                    .Where(pp => pp.IsActive && pp.ColorVariantId == null)
+                    .Select(pp => (decimal?)pp.Amount)
+                    .FirstOrDefault() ?? 0m)
                 .ThenBy(p => p.SortOrder)
                 .ThenBy(p => p.Id),
             ProductSortBy.TitleAsc => query
@@ -379,7 +383,7 @@ internal sealed class CatalogService(
 
     private static ProductListItemDto MapToListItem(Product product, CurrencyContext conversion)
     {
-        var activePrice = product.Prices.FirstOrDefault(pp => pp.IsActive);
+        var activePrice = product.Prices.FirstOrDefault(pp => pp is { IsActive: true, ColorVariantId: null });
         var price = conversion.Convert(activePrice?.Amount ?? 0m, activePrice?.CompareAtAmount);
 
         return new ProductListItemDto(
@@ -390,12 +394,12 @@ internal sealed class CatalogService(
             price,
             product.IsFeatured,
             MapCategories(product.ProductCategories),
-            MapColors(product.ColorVariants, conversion));
+            MapColors(product.ColorVariants, product.Prices, conversion));
     }
 
     private static ProductDetailsDto MapToDetails(Product product, CurrencyContext conversion)
     {
-        var activePrice = product.Prices.FirstOrDefault(pp => pp.IsActive);
+        var activePrice = product.Prices.FirstOrDefault(pp => pp is { IsActive: true, ColorVariantId: null });
         var price = conversion.Convert(activePrice?.Amount ?? 0m, activePrice?.CompareAtAmount);
 
         return new ProductDetailsDto(
@@ -408,7 +412,7 @@ internal sealed class CatalogService(
             price,
             product.IsFeatured,
             MapCategories(product.ProductCategories),
-            MapColors(product.ColorVariants, conversion),
+            MapColors(product.ColorVariants, product.Prices, conversion),
             product.CreatedAtUtc);
     }
 
@@ -426,8 +430,14 @@ internal sealed class CatalogService(
 
     private static IReadOnlyList<ProductColorVariantDto> MapColors(
         ICollection<ProductColorVariant> colorVariants,
-        CurrencyContext conversion) =>
-        colorVariants
+        ICollection<ProductPrice> prices,
+        CurrencyContext conversion)
+    {
+        var overridesByColorId = prices
+            .Where(pp => pp is { IsActive: true, ColorVariantId: not null })
+            .ToDictionary(pp => pp.ColorVariantId!.Value);
+
+        return colorVariants
             .Where(cv => cv.IsActive)
             .OrderBy(cv => cv.SortOrder)
             .Select(cv => new ProductColorVariantDto(
@@ -436,13 +446,13 @@ internal sealed class CatalogService(
                 cv.Name.ToDto(),
                 cv.Hex,
                 cv.Images.ToList(),
-                cv.OverridePriceAmount.HasValue
-                    ? conversion.Convert(cv.OverridePriceAmount.Value, cv.OverrideCompareAtPriceAmount)
+                overridesByColorId.TryGetValue(cv.Id, out var colorPrice)
+                    ? conversion.Convert(colorPrice.Amount, colorPrice.CompareAtAmount)
                     : null,
                 cv.StockItems
                     .Where(si => si.IsActive)
                     .OrderBy(si => si.SizeSortOrder)
-                    .ThenBy(si => si.SizeLabel)
+                    .ThenBy(si => si.SizeLabel, StringComparer.Ordinal)
                     .Select(si => new ProductSizeDto(
                         si.Id,
                         si.Sku,
@@ -451,6 +461,7 @@ internal sealed class CatalogService(
                         si.AvailableQuantity))
                     .ToList()))
             .ToList();
+    }
 
     private static IReadOnlyDictionary<string, LocalizedTextDto> MapAttributes(
         IReadOnlyDictionary<string, LocalizedText> attributes) =>

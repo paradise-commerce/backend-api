@@ -3,7 +3,7 @@ using Api.Shared.Domain;
 namespace Api.Features.Catalog.Entities;
 
 /// <summary>
-/// Color variant of a product with gallery images, optional price override, and size stock items.
+/// Color variant of a product with gallery images and size stock items.
 /// </summary>
 public sealed class ProductColorVariant : AuditableEntity
 {
@@ -19,13 +19,11 @@ public sealed class ProductColorVariant : AuditableEntity
 
     public List<string> Images { get; set; } = [];
 
-    public decimal? OverridePriceAmount { get; set; }
-
-    public decimal? OverrideCompareAtPriceAmount { get; set; }
-
     public int SortOrder { get; set; }
 
     public bool IsActive { get; set; } = true;
 
     public ICollection<ProductStockItem> StockItems { get; } = [];
+
+    public ICollection<ProductPrice> Prices { get; } = [];
 }

@@ -8,15 +8,7 @@ internal sealed class ProductColorVariantConfiguration : IEntityTypeConfiguratio
 {
     public void Configure(EntityTypeBuilder<ProductColorVariant> builder)
     {
-        builder.ToTable("product_color_variants", table =>
-        {
-            table.HasCheckConstraint(
-                "CK_product_color_variants_override_price_non_negative",
-                "\"OverridePriceAmount\" IS NULL OR \"OverridePriceAmount\" >= 0");
-            table.HasCheckConstraint(
-                "CK_product_color_variants_override_compare_at_non_negative",
-                "\"OverrideCompareAtPriceAmount\" IS NULL OR \"OverrideCompareAtPriceAmount\" >= 0");
-        });
+        builder.ToTable("product_color_variants");
 
         builder.HasKey(cv => cv.Id);
 
@@ -38,12 +30,6 @@ internal sealed class ProductColorVariantConfiguration : IEntityTypeConfiguratio
         builder.Property(cv => cv.Images)
             .HasJsonbConversion()
             .IsRequired();
-
-        builder.Property(cv => cv.OverridePriceAmount)
-            .HasPrecision(18, 2);
-
-        builder.Property(cv => cv.OverrideCompareAtPriceAmount)
-            .HasPrecision(18, 2);
 
         builder.Property(cv => cv.IsActive)
             .HasDefaultValue(true);

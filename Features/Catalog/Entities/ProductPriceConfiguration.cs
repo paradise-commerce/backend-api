@@ -31,12 +31,23 @@ internal sealed class ProductPriceConfiguration : IEntityTypeConfiguration<Produ
             .HasDefaultValue(true);
 
         builder.HasIndex(pp => pp.ProductId)
+            .HasDatabaseName("IX_product_prices_ProductId_base_active")
             .IsUnique()
-            .HasFilter("\"IsActive\" = true");
+            .HasFilter("\"IsActive\" = true AND \"ColorVariantId\" IS NULL");
+
+        builder.HasIndex(pp => new { pp.ProductId, pp.ColorVariantId })
+            .HasDatabaseName("IX_product_prices_ProductId_ColorVariantId_active")
+            .IsUnique()
+            .HasFilter("\"IsActive\" = true AND \"ColorVariantId\" IS NOT NULL");
 
         builder.HasOne(pp => pp.Product)
             .WithMany(p => p.Prices)
             .HasForeignKey(pp => pp.ProductId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        builder.HasOne(pp => pp.ColorVariant)
+            .WithMany(cv => cv.Prices)
+            .HasForeignKey(pp => pp.ColorVariantId)
             .OnDelete(DeleteBehavior.Cascade);
     }
 }
