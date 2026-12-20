@@ -1,8 +1,16 @@
-> **IMPORTANT:** Before doing any task, you MUST read and follow the global project guidelines located at `../AGENTS.md`.
-
 # Backend API Instructions (`api/`)
 
-> **Rule:** The user's direct prompt overrides these instructions. Update this file whenever new libraries, database schemas, architectural patterns, or implemented endpoints/features are added to `api/`.
+> **Rule:** The user's direct prompt is always the highest source of truth, followed by these `AGENTS.md` instructions.
+
+## Project Overview
+
+This is a **standalone repository** for the backend REST API (api) of a monobrand clothing & fashion e-commerce mobile application (Sinsay-like) built for Android and iOS.
+- **Role in System**: Single source of truth (**contract owner**) for all business logic, validation, calculations, state transitions, DTOs, and Swagger/OpenAPI specifications consumed by the **separate mobile client repository** (Expo / React Native / TypeScript).
+
+## Living Documentation Rules
+
+- **Self-Updating Documentation:** AI agents are encouraged and expected to update this `AGENTS.md` whenever architectural decisions change, new libraries, database schemas, or integrations are introduced, or important conventions are established.
+- **Tracking Implemented Features:** Do not list planned or hypothetical features as completed. Whenever a feature module, integration, or endpoint is implemented, document its actual behavior, domain rules, folder path, and key endpoints/entities inside the **Implemented Features Log** below.
 
 ## Tech Stack & Core Libraries
 
@@ -30,11 +38,11 @@
 
 ## API Contract & Data Rules
 
-- **Domain Ownership:** All pricing calculations, discounts, stock checks, promo codes, and order status transitions must live exclusively on the backend.
-- **DTOs & Contracts:** Never expose EF Core database entities directly in controller responses. Always use dedicated Request/Response DTOs in `Features/<FeatureName>/Dtos/` so OpenAPI/Swagger accurately reflects the contract for `mobile/`.
+- **Separation of Concerns & Domain Ownership:** All business logic, validation, pricing calculations, discounts, stock checks, promo codes, and order status transitions must live exclusively on the backend (`api/`). The mobile client focuses only on UI/UX, client state, caching, and API consumption.
+- **DTOs & Contracts:** Backend DTOs and Swagger/OpenAPI specifications define all data structures for `mobile/`. Never expose EF Core database entities directly in controller responses. Always use dedicated Request/Response DTOs in `Features/<FeatureName>/Dtos/` so OpenAPI/Swagger accurately reflects the contract.
 - **Naming Conventions:** Keep ASP.NET Core's default `camelCase` JSON serialization to match the generated TypeScript types in `mobile/` without manual case mappers.
 - **Error Handling:** Return standard RFC 7807 `ProblemDetails` (`Problem(...)`, `ValidationProblem(...)`, or throwing `DomainException` handled by `GlobalExceptionHandler`) for all validation, not-found, and business rule errors.
-- **Localization & Currency:** Default to Ukrainian (`uk-UA`) and `UAH` (₴ / ISO 4217 `"UAH"`). Keep user-facing text and currency formatting decoupled from domain logic.
+- **Localization & Currency:** Default to Ukrainian (`uk-UA`) and `UAH` (₴ / ISO 4217 `"UAH"`). Never hardcode UI strings or currency symbols inside business logic.
 - **Database Migrations:** Whenever EF Core entities or configurations change, create a descriptive migration (`dotnet ef migrations add <MigrationName>`).
 
 ## Code Style & Formatting
@@ -45,6 +53,12 @@
 - **Controllers & Services:**
   - Inherit feature controllers from `ApiControllerBase`, use explicit route prefixes (`[Route("api/<feature>")]`), and annotate actions with `[ProducesResponseType]` attributes for accurate OpenAPI schema generation.
   - Keep controller actions thin; move validation rules, calculations, and persistence calls into feature services.
+- **Commit Messages:** Follow Conventional Commits (`feat:`, `fix:`, `docs:`, `chore:`, `refactor:`). If a commit includes multiple or large changes, leave a blank line after the subject header and list the key changes as bullet points (`- ...`).
+
+## Development Workflow
+
+- **Running Backend:** Navigate to `api/` and run `dotnet watch run` (Swagger UI / OpenAPI is enabled in Development).
+- **Local Networking Note:** When physical devices or Android emulators connect to this API, clients must use the machine's LAN IP (`http://192.168.x.x:<port>`) or `10.0.2.2` (Android Emulator) instead of `localhost`.
 
 ## Implemented Features Log
 
