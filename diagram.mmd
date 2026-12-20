@@ -1,5 +1,8 @@
 erDiagram
-%% Auth module
+    %% ==========================================
+    %% EXISTING TABLES
+    %% ==========================================
+
     users {
         uuid Id PK
         varchar(320) Email "nullable"
@@ -49,7 +52,6 @@ erDiagram
         timestamptz UpdatedAtUtc "nullable"
     }
 
-%% Catalog module
     categories {
         uuid Id PK
         varchar(120) Slug UK
@@ -125,7 +127,6 @@ erDiagram
         timestamptz UpdatedAtUtc "nullable"
     }
 
-%% Currencies module
     exchange_rates {
         uuid Id PK
         varchar(3) BaseCurrency "unique with CurrencyCode"
@@ -138,7 +139,201 @@ erDiagram
         timestamptz UpdatedAtUtc "nullable"
     }
 
-%% Relationships
+    %% ==========================================
+    %% PLANNED TABLES
+    %% ==========================================
+
+    favorite_items {
+        uuid Id PK
+        uuid UserId FK "nullable, unique with Prod/Color"
+        uuid GuestSessionId FK "nullable, unique with Prod/Color"
+        uuid ProductId FK
+        uuid ColorVariantId FK "nullable"
+        timestamptz CreatedAtUtc
+        string PLANNED "Tag"
+    }
+
+    carts {
+        uuid Id PK
+        uuid UserId FK "nullable, UK"
+        uuid GuestSessionId FK "nullable, UK"
+        uuid PromoCodeId FK "nullable"
+        timestamptz ExpiresAtUtc "nullable"
+        timestamptz CreatedAtUtc
+        timestamptz UpdatedAtUtc "nullable"
+        string PLANNED "Tag"
+    }
+
+    cart_items {
+        uuid Id PK
+        uuid CartId FK "unique with StockItem"
+        uuid ProductStockItemId FK "unique with Cart"
+        int Quantity ">= 1"
+        timestamptz CreatedAtUtc
+        timestamptz UpdatedAtUtc "nullable"
+        string PLANNED "Tag"
+    }
+
+    promo_codes {
+        uuid Id PK
+        varchar(50) Code UK
+        varchar(20) DiscountType "Percent, FixedAmount"
+        numeric(18_2) DiscountValue
+        numeric(18_2) MinOrderAmount "nullable"
+        int MaxUses "nullable"
+        int UsedCount "default 0"
+        timestamptz StartsAtUtc "nullable"
+        timestamptz EndsAtUtc "nullable"
+        boolean IsActive "default true"
+        timestamptz CreatedAtUtc
+        string PLANNED "Tag"
+    }
+
+    orders {
+        uuid Id PK
+        varchar(30) OrderNumber UK
+        uuid UserId FK "nullable"
+        varchar(30) Status "Pending, Paid, Processing, Shipped, Delivered, Cancelled"
+        varchar(3) CurrencyCode
+        numeric(18_6) ExchangeRateToBase "rate at order time"
+        numeric(18_2) SubtotalAmount
+        numeric(18_2) DiscountAmount "default 0"
+        numeric(18_2) ShippingAmount
+        numeric(18_2) TotalAmount
+        uuid PromoCodeId FK "nullable"
+        jsonb ShippingAddress "recipient, city, branch/street, deliveryType"
+        varchar(50) TrackingNumber "nullable"
+        timestamptz CreatedAtUtc
+        timestamptz UpdatedAtUtc "nullable"
+        string PLANNED "Tag"
+    }
+
+    order_items {
+        uuid Id PK
+        uuid OrderId FK
+        uuid ProductId FK "nullable"
+        uuid ProductStockItemId FK "nullable"
+        jsonb ProductTitle "snapshot en, uk"
+        jsonb ColorName "snapshot en, uk"
+        varchar(32) SizeLabel
+        varchar(64) Sku
+        numeric(18_2) UnitPriceAmount
+        int Quantity ">= 1"
+        numeric(18_2) LineTotalAmount
+        string PLANNED "Tag"
+    }
+
+    order_status_history {
+        uuid Id PK
+        uuid OrderId FK
+        varchar(30) FromStatus "nullable"
+        varchar(30) ToStatus
+        varchar(500) Comment "nullable"
+        timestamptz CreatedAtUtc
+        string PLANNED "Tag"
+    }
+
+    payments {
+        uuid Id PK
+        uuid OrderId FK
+        varchar(50) Provider "LiqPay, MonoPay, ApplePay, GooglePay, COD"
+        varchar(100) ExternalTransactionId "nullable"
+        varchar(30) Status "Pending, Succeeded, Failed, Refunded"
+        numeric(18_2) Amount
+        varchar(3) CurrencyCode
+        timestamptz PaidAtUtc "nullable"
+        timestamptz CreatedAtUtc
+        string PLANNED "Tag"
+    }
+
+    order_returns {
+        uuid Id PK
+        uuid OrderId FK
+        varchar(30) ReturnNumber UK
+        varchar(30) Status "Requested, Approved, ItemsReceived, Refunded, Rejected"
+        varchar(500) Reason "nullable"
+        numeric(18_2) RefundAmount "nullable"
+        timestamptz CreatedAtUtc
+        timestamptz UpdatedAtUtc "nullable"
+        string PLANNED "Tag"
+    }
+
+    order_return_items {
+        uuid Id PK
+        uuid ReturnId FK
+        uuid OrderItemId FK
+        int Quantity ">= 1"
+        varchar(500) Reason "nullable"
+        string PLANNED "Tag"
+    }
+
+    user_addresses {
+        uuid Id PK
+        uuid UserId FK
+        varchar(150) RecipientName
+        varchar(32) PhoneNumber
+        varchar(100) City
+        varchar(50) DeliveryType "NovaPoshta, UkrPoshta, Courier"
+        varchar(100) BranchRef "nullable"
+        varchar(250) StreetAddress "nullable"
+        boolean IsDefault "default false"
+        timestamptz CreatedAtUtc
+        timestamptz UpdatedAtUtc "nullable"
+        string PLANNED "Tag"
+    }
+
+    loyalty_transactions {
+        uuid Id PK
+        uuid UserId FK
+        uuid OrderId FK "nullable"
+        varchar(20) Type "Accrual, Redemption, Expired, Adjustment"
+        int PointsAmount
+        varchar(250) Description "nullable"
+        timestamptz CreatedAtUtc
+        string PLANNED "Tag"
+    }
+
+    gift_certificates {
+        uuid Id PK
+        varchar(50) Code UK
+        numeric(18_2) InitialAmount
+        numeric(18_2) RemainingAmount
+        varchar(3) CurrencyCode
+        uuid OwnerUserId FK "nullable"
+        timestamptz ExpiresAtUtc
+        boolean IsActive "default true"
+        timestamptz CreatedAtUtc
+        string PLANNED "Tag"
+    }
+
+    product_reviews {
+        uuid Id PK
+        uuid UserId FK
+        uuid ProductId FK
+        int Rating "1 to 5"
+        varchar(1000) Comment "nullable"
+        boolean IsVerifiedPurchase "default false"
+        boolean IsApproved "default true"
+        timestamptz CreatedAtUtc
+        string PLANNED "Tag"
+    }
+
+    device_push_tokens {
+        uuid Id PK
+        uuid UserId FK "nullable"
+        uuid GuestSessionId FK "nullable"
+        varchar(256) PushToken UK
+        varchar(50) Platform "Android, iOS"
+        timestamptz CreatedAtUtc
+        timestamptz UpdatedAtUtc "nullable"
+        string PLANNED "Tag"
+    }
+
+    %% ==========================================
+    %% RELATIONSHIPS
+    %% ==========================================
+
+    %% Existing relationships
     users ||--o{ external_logins : "has (CASCADE)"
     users ||--o{ refresh_tokens : "has (CASCADE)"
     users |o--o{ guest_sessions : "merged into (SET NULL)"
@@ -150,3 +345,37 @@ erDiagram
     products ||--o{ product_prices : "priced by (CASCADE)"
     product_color_variants |o--o{ product_prices : "override price (CASCADE)"
     product_color_variants ||--o{ product_stock_items : "stocked as (CASCADE)"
+
+    %% Planned relationships
+    users |o--o{ favorite_items : "[PLANNED] has favorites"
+    guest_sessions |o--o{ favorite_items : "[PLANNED] has guest favorites"
+    products ||--o{ favorite_items : "[PLANNED] favorite"
+    product_color_variants |o--o{ favorite_items : "[PLANNED] specific color favorite"
+
+    users |o--o| carts : "[PLANNED] owns cart"
+    guest_sessions |o--o| carts : "[PLANNED] owns guest cart"
+    promo_codes |o--o{ carts : "[PLANNED] applied to cart"
+    carts ||--o{ cart_items : "[PLANNED] contains"
+    product_stock_items ||--o{ cart_items : "[PLANNED] added to cart"
+
+    users |o--o{ orders : "[PLANNED] places"
+    promo_codes |o--o{ orders : "[PLANNED] applied to order"
+    orders ||--o{ order_items : "[PLANNED] includes"
+    products |o--o{ order_items : "[PLANNED] snapshot product ref"
+    product_stock_items |o--o{ order_items : "[PLANNED] snapshot stock item ref"
+    orders ||--o{ order_status_history : "[PLANNED] tracking history"
+    orders ||--o{ payments : "[PLANNED] paid by"
+
+    orders ||--o{ order_returns : "[PLANNED] return request"
+    order_returns ||--o{ order_return_items : "[PLANNED] returned items"
+    order_items ||--o{ order_return_items : "[PLANNED] maps item to return"
+
+    users ||--o{ user_addresses : "[PLANNED] saved addresses"
+    users ||--o{ loyalty_transactions : "[PLANNED] loyalty balance ledger"
+    users |o--o{ gift_certificates : "[PLANNED] owned certificates"
+
+    users ||--o{ product_reviews : "[PLANNED] authored review"
+    products ||--o{ product_reviews : "[PLANNED] reviewed"
+
+    users |o--o{ device_push_tokens : "[PLANNED] registered devices"
+    guest_sessions |o--o{ device_push_tokens : "[PLANNED] guest registered devices"
