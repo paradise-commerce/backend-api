@@ -1,0 +1,152 @@
+erDiagram
+%% Auth module
+    users {
+        uuid Id PK
+        varchar(320) Email "nullable"
+        varchar(320) NormalizedEmail UK "nullable"
+        varchar(512) PasswordHash "nullable"
+        varchar(100) FirstName "nullable"
+        varchar(100) LastName "nullable"
+        varchar(32) PhoneNumber "nullable"
+        boolean EmailVerified
+        boolean IsActive "default true"
+        timestamptz LastLoginAtUtc "nullable"
+        timestamptz CreatedAtUtc
+        timestamptz UpdatedAtUtc "nullable"
+    }
+
+    external_logins {
+        uuid Id PK
+        uuid UserId FK
+        varchar(32) Provider "unique with ProviderSubject"
+        varchar(256) ProviderSubject "unique with Provider"
+        varchar(320) ProviderEmail "nullable"
+        timestamptz CreatedAtUtc
+        timestamptz UpdatedAtUtc "nullable"
+    }
+
+    refresh_tokens {
+        uuid Id PK
+        uuid UserId FK
+        varchar(128) TokenHash UK
+        timestamptz ExpiresAtUtc
+        timestamptz RevokedAtUtc "nullable"
+        varchar(128) ReplacedByTokenHash "nullable"
+        varchar(256) DeviceInfo "nullable"
+        varchar(64) CreatedByIp "nullable"
+        timestamptz CreatedAtUtc
+        timestamptz UpdatedAtUtc "nullable"
+    }
+
+    guest_sessions {
+        uuid Id PK
+        varchar(128) TokenHash UK
+        timestamptz ExpiresAtUtc
+        uuid MergedIntoUserId FK "nullable"
+        timestamptz MergedAtUtc "nullable"
+        varchar(256) DeviceInfo "nullable"
+        timestamptz CreatedAtUtc
+        timestamptz UpdatedAtUtc "nullable"
+    }
+
+%% Catalog module
+    categories {
+        uuid Id PK
+        varchar(120) Slug UK
+        jsonb Name "en, uk"
+        jsonb Description "en, uk (nullable)"
+        varchar(512) ImageUrl "nullable"
+        uuid ParentId FK "nullable"
+        int SortOrder
+        boolean IsActive "default true"
+        timestamptz CreatedAtUtc
+        timestamptz UpdatedAtUtc "nullable"
+    }
+
+    products {
+        uuid Id PK
+        varchar(160) Slug UK
+        varchar(64) Sku UK "nullable, filtered unique"
+        jsonb Title "en, uk"
+        jsonb Description "en, uk (nullable)"
+        jsonb Attributes
+        boolean IsActive "default true"
+        boolean IsFeatured
+        int SortOrder
+        timestamptz CreatedAtUtc
+        timestamptz UpdatedAtUtc "nullable"
+    }
+
+    product_categories {
+        uuid ProductId PK, FK
+        uuid CategoryId PK, FK
+        boolean IsPrimary
+        int SortOrder
+    }
+
+    product_color_variants {
+        uuid Id PK
+        uuid ProductId FK
+        varchar(64) Code "nullable"
+        jsonb Name "en, uk"
+        varchar(9) Hex
+        jsonb Images
+        int SortOrder
+        boolean IsActive "default true"
+        timestamptz CreatedAtUtc
+        timestamptz UpdatedAtUtc "nullable"
+    }
+
+    product_prices {
+        uuid Id PK
+        uuid ProductId FK "unique active base (ColorVariantId IS NULL)"
+        uuid ColorVariantId FK "nullable, unique active with ProductId"
+        numeric(18_2) Amount ">= 0"
+        numeric(18_2) CompareAtAmount "nullable, >= 0"
+        varchar(3) CurrencyCode
+        boolean IsActive "default true"
+        timestamptz EffectiveFromUtc
+        timestamptz EffectiveToUtc "nullable"
+        timestamptz CreatedAtUtc
+        timestamptz UpdatedAtUtc "nullable"
+    }
+
+    product_stock_items {
+        uuid Id PK
+        uuid ColorVariantId FK
+        varchar(32) SizeLabel "unique with ColorVariantId"
+        int SizeSortOrder
+        varchar(64) Sku UK
+        varchar(64) Barcode "nullable"
+        int QuantityInStock ">= 0"
+        int ReservedQuantity ">= 0"
+        boolean IsActive "default true"
+        timestamptz CreatedAtUtc
+        timestamptz UpdatedAtUtc "nullable"
+    }
+
+%% Currencies module
+    exchange_rates {
+        uuid Id PK
+        varchar(3) BaseCurrency "unique with CurrencyCode"
+        varchar(3) CurrencyCode "unique with BaseCurrency"
+        numeric(18_6) RateToBase "> 0"
+        varchar(32) Source
+        date RateDate
+        timestamptz FetchedAtUtc
+        timestamptz CreatedAtUtc
+        timestamptz UpdatedAtUtc "nullable"
+    }
+
+%% Relationships
+    users ||--o{ external_logins : "has (CASCADE)"
+    users ||--o{ refresh_tokens : "has (CASCADE)"
+    users |o--o{ guest_sessions : "merged into (SET NULL)"
+
+    categories |o--o{ categories : "parent of (RESTRICT)"
+    products ||--o{ product_categories : "belongs to (CASCADE)"
+    categories ||--o{ product_categories : "contains (CASCADE)"
+    products ||--o{ product_color_variants : "has (CASCADE)"
+    products ||--o{ product_prices : "priced by (CASCADE)"
+    product_color_variants |o--o{ product_prices : "override price (CASCADE)"
+    product_color_variants ||--o{ product_stock_items : "stocked as (CASCADE)"
