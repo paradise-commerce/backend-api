@@ -2,6 +2,7 @@ using Api.Features.Auth.Entities;
 using Api.Features.Catalog.Entities;
 using Api.Features.Categories.Entities;
 using Api.Features.Currencies.Entities;
+using Api.Features.Drops.Entities;
 using Microsoft.EntityFrameworkCore;
 
 namespace Api.Shared.Persistence;
@@ -22,6 +23,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<ProductPrice>        ProductPrices        => Set<ProductPrice>();
     public DbSet<ProductColorVariant> ProductColorVariants => Set<ProductColorVariant>();
     public DbSet<ProductStockItem>    ProductStockItems    => Set<ProductStockItem>();
+    public DbSet<Drop>                Drops                => Set<Drop>();
+    public DbSet<ProductDrop>         ProductDrops         => Set<ProductDrop>();
     public DbSet<ExchangeRate>        ExchangeRates        => Set<ExchangeRate>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)

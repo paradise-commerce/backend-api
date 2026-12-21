@@ -3,6 +3,7 @@ using Api.Features.Cart;
 using Api.Features.Catalog;
 using Api.Features.Categories;
 using Api.Features.Currencies;
+using Api.Features.Drops;
 using Api.Features.Favorites;
 using Api.Features.Health;
 using Api.Features.Orders;
@@ -24,6 +25,7 @@ public static class FeatureModulesExtensions
             .AddAuthModule(configuration)
             .AddCurrenciesModule(configuration)
             .AddCategoriesModule()
+            .AddDropsModule()
             .AddCatalogModule()
             .AddCartModule()
             .AddFavoritesModule()

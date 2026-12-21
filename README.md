@@ -75,8 +75,13 @@ api/
   - `GET /api/currencies` — підтримувані валюти та актуальні курси НБУ (синхронізуються фоновою задачею)
 - **Categories (`/api/categories`):**
   - `GET /api/categories` — дерево активних категорій / дропів
+- **Drops (`/api/drops`):**
+  - `GET /api/drops` — список активних дропів (відсортовано за `ReleaseDateUtc` DESC)
+  - `GET /api/drops/current` — поточний активний дроп (останній за `ReleaseDateUtc` DESC серед `IsActive = true`)
+  - `GET /api/drops/{idOrSlug}` — детальна інформація про дроп за `id` або `slug`
 - **Catalog (`/api/catalog/*`):**
-  - `GET /api/catalog/products` — пагінований список товарів із фільтраціями (категорія/дроп, пошук, розміри, кольори, діапазон цін, наявність) і сортуванням; підтримує заголовок `X-Currency`
+  - `GET /api/catalog/products` — пагінований список товарів із фільтраціями (категорія, дроп, пошук, розміри, кольори, діапазон цін, наявність) і сортуванням; підтримує заголовок `X-Currency`
+  - `GET /api/catalog/products/best-sellers` — бестселери з кешуванням на 20 хв (поки рандомно з поточного дропу + добір із загального каталогу; стратегія винесена в `IBestSellersStrategy`); підтримує `limit` та `X-Currency`
   - `GET /api/catalog/products/{idOrSlug}` — детальна інформація про товар за `id` або `slug` (з кольорами, зображеннями, розмірами та ціною в `X-Currency`)
   - `GET /api/catalog/products/{idOrSlug}/price` та `GET /api/catalog/prices` — легковісне отримання лише цін (у т.ч. перевизначень для кольорів) при зміні валюти без повторного завантаження товарів
 

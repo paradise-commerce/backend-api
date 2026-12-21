@@ -327,6 +327,23 @@ erDiagram
         string PLANNED "Tag"
     }
 
+    drops {
+        uuid Id PK
+        varchar(120) Slug UK "наприклад, winter-drop-2026"
+        jsonb Title "en, uk"
+        jsonb Description "en, uk (nullable)"
+        varchar(512) BannerImageUrl "картинка для Hero-банера на головній"
+        timestamptz ReleaseDateUtc "дата дропу (напр. 25/12) — для відображення і таймера"
+        boolean IsActive "default true"
+        timestamptz CreatedAtUtc
+        timestamptz UpdatedAtUtc "nullable"
+    }
+
+    product_drops {
+        uuid ProductId PK, FK
+        uuid DropId PK, FK
+    }
+
     %% ==========================================
     %% RELATIONSHIPS
     %% ==========================================
@@ -343,6 +360,8 @@ erDiagram
     products ||--o{ product_prices : "priced by (CASCADE)"
     product_color_variants |o--o{ product_prices : "override price (CASCADE)"
     product_color_variants ||--o{ product_stock_items : "stocked as (CASCADE)"
+    products ||--o{ product_drops : "included in (CASCADE)"
+    drops ||--o{ product_drops : "contains (CASCADE)"
 
     %% Planned relationships
     users |o--o{ favorite_items : "[PLANNED] has favorites"

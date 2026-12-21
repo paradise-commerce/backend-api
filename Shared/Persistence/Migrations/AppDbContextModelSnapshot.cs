@@ -204,50 +204,6 @@ namespace Api.Shared.Persistence.Migrations
                     b.ToTable("users", (string)null);
                 });
 
-            modelBuilder.Entity("Api.Features.Catalog.Categories.Entities.Category", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
-
-                    b.Property<DateTime>("CreatedAtUtc")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("ImageUrl")
-                        .HasMaxLength(512)
-                        .HasColumnType("character varying(512)");
-
-                    b.Property<bool>("IsActive")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("boolean")
-                        .HasDefaultValue(true);
-
-                    b.Property<Guid?>("ParentId")
-                        .HasColumnType("uuid");
-
-                    b.Property<string>("Slug")
-                        .IsRequired()
-                        .HasMaxLength(120)
-                        .HasColumnType("character varying(120)");
-
-                    b.Property<int>("SortOrder")
-                        .HasColumnType("integer");
-
-                    b.Property<DateTime?>("UpdatedAtUtc")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("ParentId");
-
-                    b.HasIndex("Slug")
-                        .IsUnique();
-
-                    b.HasIndex("IsActive", "SortOrder");
-
-                    b.ToTable("categories", (string)null);
-                });
-
             modelBuilder.Entity("Api.Features.Catalog.Entities.Product", b =>
                 {
                     b.Property<Guid>("Id")
@@ -481,6 +437,50 @@ namespace Api.Shared.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Api.Features.Categories.Entities.Category", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ImageUrl")
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
+                    b.Property<Guid?>("ParentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Slug")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ParentId");
+
+                    b.HasIndex("Slug")
+                        .IsUnique();
+
+                    b.HasIndex("IsActive", "SortOrder");
+
+                    b.ToTable("categories", (string)null);
+                });
+
             modelBuilder.Entity("Api.Features.Currencies.Entities.ExchangeRate", b =>
                 {
                     b.Property<Guid>("Id")
@@ -529,6 +529,60 @@ namespace Api.Shared.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Api.Features.Drops.Entities.Drop", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("BannerImageUrl")
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
+                    b.Property<DateTime>("ReleaseDateUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Slug")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<DateTime?>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Slug")
+                        .IsUnique();
+
+                    b.HasIndex("IsActive", "ReleaseDateUtc");
+
+                    b.ToTable("drops", (string)null);
+                });
+
+            modelBuilder.Entity("Api.Features.Drops.Entities.ProductDrop", b =>
+                {
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("DropId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("ProductId", "DropId");
+
+                    b.HasIndex("DropId");
+
+                    b.ToTable("product_drops", (string)null);
+                });
+
             modelBuilder.Entity("Api.Features.Auth.Entities.ExternalLogin", b =>
                 {
                     b.HasOne("Api.Features.Auth.Entities.User", "User")
@@ -559,69 +613,6 @@ namespace Api.Shared.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("User");
-                });
-
-            modelBuilder.Entity("Api.Features.Catalog.Categories.Entities.Category", b =>
-                {
-                    b.HasOne("Api.Features.Catalog.Categories.Entities.Category", "Parent")
-                        .WithMany("Children")
-                        .HasForeignKey("ParentId")
-                        .OnDelete(DeleteBehavior.Restrict);
-
-                    b.OwnsOne("Api.Shared.Domain.LocalizedText", "Description", b1 =>
-                        {
-                            b1.Property<Guid>("CategoryId");
-
-                            b1.Property<string>("En")
-                                .IsRequired()
-                                .HasMaxLength(2000)
-                                .HasJsonPropertyName("en");
-
-                            b1.Property<string>("Uk")
-                                .IsRequired()
-                                .HasMaxLength(2000)
-                                .HasJsonPropertyName("uk");
-
-                            b1.HasKey("CategoryId");
-
-                            b1.ToTable("categories");
-
-                            b1.ToJson("Description");
-
-                            b1.WithOwner()
-                                .HasForeignKey("CategoryId");
-                        });
-
-                    b.OwnsOne("Api.Shared.Domain.LocalizedText", "Name", b1 =>
-                        {
-                            b1.Property<Guid>("CategoryId");
-
-                            b1.Property<string>("En")
-                                .IsRequired()
-                                .HasMaxLength(200)
-                                .HasJsonPropertyName("en");
-
-                            b1.Property<string>("Uk")
-                                .IsRequired()
-                                .HasMaxLength(200)
-                                .HasJsonPropertyName("uk");
-
-                            b1.HasKey("CategoryId");
-
-                            b1.ToTable("categories");
-
-                            b1.ToJson("Name");
-
-                            b1.WithOwner()
-                                .HasForeignKey("CategoryId");
-                        });
-
-                    b.Navigation("Description");
-
-                    b.Navigation("Name")
-                        .IsRequired();
-
-                    b.Navigation("Parent");
                 });
 
             modelBuilder.Entity("Api.Features.Catalog.Entities.Product", b =>
@@ -682,7 +673,7 @@ namespace Api.Shared.Persistence.Migrations
 
             modelBuilder.Entity("Api.Features.Catalog.Entities.ProductCategory", b =>
                 {
-                    b.HasOne("Api.Features.Catalog.Categories.Entities.Category", "Category")
+                    b.HasOne("Api.Features.Categories.Entities.Category", "Category")
                         .WithMany("ProductCategories")
                         .HasForeignKey("CategoryId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -766,18 +757,149 @@ namespace Api.Shared.Persistence.Migrations
                     b.Navigation("ColorVariant");
                 });
 
+            modelBuilder.Entity("Api.Features.Categories.Entities.Category", b =>
+                {
+                    b.HasOne("Api.Features.Categories.Entities.Category", "Parent")
+                        .WithMany("Children")
+                        .HasForeignKey("ParentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.OwnsOne("Api.Shared.Domain.LocalizedText", "Description", b1 =>
+                        {
+                            b1.Property<Guid>("CategoryId");
+
+                            b1.Property<string>("En")
+                                .IsRequired()
+                                .HasMaxLength(2000)
+                                .HasJsonPropertyName("en");
+
+                            b1.Property<string>("Uk")
+                                .IsRequired()
+                                .HasMaxLength(2000)
+                                .HasJsonPropertyName("uk");
+
+                            b1.HasKey("CategoryId");
+
+                            b1.ToTable("categories");
+
+                            b1.ToJson("Description");
+
+                            b1.WithOwner()
+                                .HasForeignKey("CategoryId");
+                        });
+
+                    b.OwnsOne("Api.Shared.Domain.LocalizedText", "Name", b1 =>
+                        {
+                            b1.Property<Guid>("CategoryId");
+
+                            b1.Property<string>("En")
+                                .IsRequired()
+                                .HasMaxLength(200)
+                                .HasJsonPropertyName("en");
+
+                            b1.Property<string>("Uk")
+                                .IsRequired()
+                                .HasMaxLength(200)
+                                .HasJsonPropertyName("uk");
+
+                            b1.HasKey("CategoryId");
+
+                            b1.ToTable("categories");
+
+                            b1.ToJson("Name");
+
+                            b1.WithOwner()
+                                .HasForeignKey("CategoryId");
+                        });
+
+                    b.Navigation("Description");
+
+                    b.Navigation("Name")
+                        .IsRequired();
+
+                    b.Navigation("Parent");
+                });
+
+            modelBuilder.Entity("Api.Features.Drops.Entities.Drop", b =>
+                {
+                    b.OwnsOne("Api.Shared.Domain.LocalizedText", "Description", b1 =>
+                        {
+                            b1.Property<Guid>("DropId");
+
+                            b1.Property<string>("En")
+                                .IsRequired()
+                                .HasMaxLength(4000)
+                                .HasJsonPropertyName("en");
+
+                            b1.Property<string>("Uk")
+                                .IsRequired()
+                                .HasMaxLength(4000)
+                                .HasJsonPropertyName("uk");
+
+                            b1.HasKey("DropId");
+
+                            b1.ToTable("drops");
+
+                            b1.ToJson("Description");
+
+                            b1.WithOwner()
+                                .HasForeignKey("DropId");
+                        });
+
+                    b.OwnsOne("Api.Shared.Domain.LocalizedText", "Title", b1 =>
+                        {
+                            b1.Property<Guid>("DropId");
+
+                            b1.Property<string>("En")
+                                .IsRequired()
+                                .HasMaxLength(250)
+                                .HasJsonPropertyName("en");
+
+                            b1.Property<string>("Uk")
+                                .IsRequired()
+                                .HasMaxLength(250)
+                                .HasJsonPropertyName("uk");
+
+                            b1.HasKey("DropId");
+
+                            b1.ToTable("drops");
+
+                            b1.ToJson("Title");
+
+                            b1.WithOwner()
+                                .HasForeignKey("DropId");
+                        });
+
+                    b.Navigation("Description");
+
+                    b.Navigation("Title")
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Api.Features.Drops.Entities.ProductDrop", b =>
+                {
+                    b.HasOne("Api.Features.Drops.Entities.Drop", "Drop")
+                        .WithMany("ProductDrops")
+                        .HasForeignKey("DropId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Api.Features.Catalog.Entities.Product", "Product")
+                        .WithMany("ProductDrops")
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Drop");
+
+                    b.Navigation("Product");
+                });
+
             modelBuilder.Entity("Api.Features.Auth.Entities.User", b =>
                 {
                     b.Navigation("ExternalLogins");
 
                     b.Navigation("RefreshTokens");
-                });
-
-            modelBuilder.Entity("Api.Features.Catalog.Categories.Entities.Category", b =>
-                {
-                    b.Navigation("Children");
-
-                    b.Navigation("ProductCategories");
                 });
 
             modelBuilder.Entity("Api.Features.Catalog.Entities.Product", b =>
@@ -787,6 +909,8 @@ namespace Api.Shared.Persistence.Migrations
                     b.Navigation("Prices");
 
                     b.Navigation("ProductCategories");
+
+                    b.Navigation("ProductDrops");
                 });
 
             modelBuilder.Entity("Api.Features.Catalog.Entities.ProductColorVariant", b =>
@@ -794,6 +918,18 @@ namespace Api.Shared.Persistence.Migrations
                     b.Navigation("Prices");
 
                     b.Navigation("StockItems");
+                });
+
+            modelBuilder.Entity("Api.Features.Categories.Entities.Category", b =>
+                {
+                    b.Navigation("Children");
+
+                    b.Navigation("ProductCategories");
+                });
+
+            modelBuilder.Entity("Api.Features.Drops.Entities.Drop", b =>
+                {
+                    b.Navigation("ProductDrops");
                 });
 #pragma warning restore 612, 618
         }

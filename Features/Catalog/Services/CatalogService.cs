@@ -5,14 +5,19 @@ using Api.Shared.Domain;
 using Api.Shared.Dtos;
 using Api.Shared.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 
 namespace Api.Features.Catalog.Services;
 
 internal sealed class CatalogService(
     AppDbContext dbContext,
-    ICurrencyService currencyService) : ICatalogService
+    ICurrencyService currencyService,
+    IBestSellersStrategy bestSellersStrategy,
+    IMemoryCache memoryCache) : ICatalogService
 {
     private const int MaxPageSize = 100;
+    private const int MaxBestSellersLimit = 50;
+    private static readonly TimeSpan BestSellersCacheDuration = TimeSpan.FromMinutes(20);
 
     public async Task<PagedProductsResponse> GetProductsAsync(
         ProductListQuery query,
@@ -42,6 +47,7 @@ internal sealed class CatalogService(
             .Where(p => p.IsActive);
 
         productsQuery = await ApplyCategoryFilterAsync(productsQuery, query.CategoryId, query.CategorySlug, cancellationToken);
+        productsQuery = ApplyDropFilter(productsQuery, query.DropId, query.DropSlug);
         productsQuery = ApplySearchFilter(productsQuery, query.Search);
         productsQuery = ApplyVariantAndStockFilters(productsQuery, query.Sizes, query.Colors, query.InStockOnly);
 
@@ -137,6 +143,7 @@ internal sealed class CatalogService(
         }
 
         productsQuery = await ApplyCategoryFilterAsync(productsQuery, query.CategoryId, query.CategorySlug, cancellationToken);
+        productsQuery = ApplyDropFilter(productsQuery, query.DropId, query.DropSlug);
 
         var priceRows = await productsQuery
             .OrderByDescending(p => p.CreatedAtUtc)
@@ -230,6 +237,63 @@ internal sealed class CatalogService(
                     co.ColorId,
                     conversion.Convert(co.Amount, co.CompareAtAmount)))
                 .ToList());
+    }
+
+    public async Task<IReadOnlyList<ProductListItemDto>> GetBestSellersAsync(
+        int limit,
+        string? requestedCurrency,
+        CancellationToken cancellationToken = default)
+    {
+        var clampedLimit = Math.Clamp(limit, 1, MaxBestSellersLimit);
+        var conversion = await currencyService.GetContextAsync(requestedCurrency, cancellationToken);
+        var cacheKey = $"catalog:best-sellers:{clampedLimit}";
+
+        var productIds = await memoryCache.GetOrCreateAsync(cacheKey, async entry =>
+        {
+            entry.AbsoluteExpirationRelativeToNow = BestSellersCacheDuration;
+            return await bestSellersStrategy.GetBestSellerProductIdsAsync(clampedLimit, cancellationToken);
+        }) ?? [];
+
+        if (productIds.Count == 0)
+        {
+            return [];
+        }
+
+        var products = await dbContext.Products
+            .AsNoTracking()
+            .Where(p => p.IsActive && productIds.Contains(p.Id))
+            .Include(p => p.Prices.Where(pp => pp.IsActive))
+            .Include(p => p.ProductCategories)
+                .ThenInclude(pc => pc.Category)
+            .Include(p => p.ColorVariants.Where(cv => cv.IsActive).OrderBy(cv => cv.SortOrder))
+                .ThenInclude(cv => cv.StockItems.Where(si => si.IsActive).OrderBy(si => si.SizeSortOrder))
+            .AsSplitQuery()
+            .ToListAsync(cancellationToken);
+
+        var productsById = products.ToDictionary(p => p.Id);
+
+        return productIds
+            .Where(productsById.ContainsKey)
+            .Select(id => MapToListItem(productsById[id], conversion))
+            .ToList();
+    }
+
+    private static IQueryable<Product> ApplyDropFilter(
+        IQueryable<Product> productsQuery,
+        Guid? dropId,
+        string? dropSlug)
+    {
+        if (!dropId.HasValue && string.IsNullOrWhiteSpace(dropSlug))
+        {
+            return productsQuery;
+        }
+
+        var normalizedSlug = dropSlug?.Trim().ToLowerInvariant();
+
+        return productsQuery.Where(p => p.ProductDrops.Any(pd =>
+            pd.Drop.IsActive &&
+            (!dropId.HasValue || pd.DropId == dropId.Value) &&
+            (normalizedSlug == null || pd.Drop.Slug == normalizedSlug)));
     }
 
     private async Task<IQueryable<Product>> ApplyCategoryFilterAsync(

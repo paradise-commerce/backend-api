@@ -23,4 +23,9 @@ public interface ICatalogService
         string idOrSlug,
         string? requestedCurrency,
         CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<ProductListItemDto>> GetBestSellersAsync(
+        int limit,
+        string? requestedCurrency,
+        CancellationToken cancellationToken = default);
 }

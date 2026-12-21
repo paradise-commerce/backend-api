@@ -24,6 +24,19 @@ public sealed class CatalogController(ICatalogService catalogService) : ApiContr
     }
 
     [AllowAnonymous]
+    [HttpGet("products/best-sellers")]
+    [ProducesResponseType<IReadOnlyList<ProductListItemDto>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable)]
+    public async Task<ActionResult<IReadOnlyList<ProductListItemDto>>> GetBestSellers(
+        [FromQuery] int limit = 6,
+        [FromHeader(Name = "X-Currency")] string? currency = null,
+        CancellationToken cancellationToken = default)
+    {
+        var response = await catalogService.GetBestSellersAsync(limit, currency, cancellationToken);
+        return Ok(response);
+    }
+
+    [AllowAnonymous]
     [HttpGet("products/{idOrSlug}")]
     [ProducesResponseType<ProductDetailsDto>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]

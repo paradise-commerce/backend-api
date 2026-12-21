@@ -52,6 +52,22 @@ Accept: application/json
 GET {{Api_HostAddress}}/api/categories
 Accept: application/json
 
+### Drops
+GET {{Api_HostAddress}}/api/drops
+Accept: application/json
+
+### Current active drop
+GET {{Api_HostAddress}}/api/drops/current
+Accept: application/json
+
+### Drop details by id or slug
+GET {{Api_HostAddress}}/api/drops/winter-drop-2026
+Accept: application/json
+
+### Catalog best-sellers (cached)
+GET {{Api_HostAddress}}/api/catalog/products/best-sellers?limit=6
+Accept: application/json
+
 ### Catalog products (default base currency)
 GET {{Api_HostAddress}}/api/catalog/products?page=1&pageSize=20&sortBy=Newest
 Accept: application/json
