@@ -48,6 +48,6 @@ internal sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
         builder.Property(p => p.IsActive)
             .HasDefaultValue(true);
 
-        builder.HasIndex(p => new { p.IsActive, p.IsFeatured, p.SortOrder });
+        builder.HasIndex(p => new { p.IsActive, p.CreatedAtUtc });
     }
 }

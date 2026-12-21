@@ -266,9 +266,6 @@ namespace Api.Shared.Persistence.Migrations
                         .HasColumnType("boolean")
                         .HasDefaultValue(true);
 
-                    b.Property<bool>("IsFeatured")
-                        .HasColumnType("boolean");
-
                     b.Property<string>("Sku")
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");
@@ -277,9 +274,6 @@ namespace Api.Shared.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(160)
                         .HasColumnType("character varying(160)");
-
-                    b.Property<int>("SortOrder")
-                        .HasColumnType("integer");
 
                     b.Property<DateTime?>("UpdatedAtUtc")
                         .HasColumnType("timestamp with time zone");
@@ -293,7 +287,7 @@ namespace Api.Shared.Persistence.Migrations
                     b.HasIndex("Slug")
                         .IsUnique();
 
-                    b.HasIndex("IsActive", "IsFeatured", "SortOrder");
+                    b.HasIndex("IsActive", "CreatedAtUtc");
 
                     b.ToTable("products", (string)null);
                 });
@@ -346,14 +340,6 @@ namespace Api.Shared.Persistence.Migrations
                         .HasColumnType("boolean")
                         .HasDefaultValue(true);
 
-                    b.Property<decimal?>("OverrideCompareAtPriceAmount")
-                        .HasPrecision(18, 2)
-                        .HasColumnType("numeric(18,2)");
-
-                    b.Property<decimal?>("OverridePriceAmount")
-                        .HasPrecision(18, 2)
-                        .HasColumnType("numeric(18,2)");
-
                     b.Property<Guid>("ProductId")
                         .HasColumnType("uuid");
 
@@ -367,12 +353,7 @@ namespace Api.Shared.Persistence.Migrations
 
                     b.HasIndex("ProductId", "SortOrder");
 
-                    b.ToTable("product_color_variants", null, t =>
-                        {
-                            t.HasCheckConstraint("CK_product_color_variants_override_compare_at_non_negative", "\"OverrideCompareAtPriceAmount\" IS NULL OR \"OverrideCompareAtPriceAmount\" >= 0");
-
-                            t.HasCheckConstraint("CK_product_color_variants_override_price_non_negative", "\"OverridePriceAmount\" IS NULL OR \"OverridePriceAmount\" >= 0");
-                        });
+                    b.ToTable("product_color_variants", (string)null);
                 });
 
             modelBuilder.Entity("Api.Features.Catalog.Entities.ProductPrice", b =>
@@ -384,6 +365,9 @@ namespace Api.Shared.Persistence.Migrations
                     b.Property<decimal>("Amount")
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");
+
+                    b.Property<Guid?>("ColorVariantId")
+                        .HasColumnType("uuid");
 
                     b.Property<decimal?>("CompareAtAmount")
                         .HasPrecision(18, 2)
@@ -416,9 +400,17 @@ namespace Api.Shared.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("ColorVariantId");
+
                     b.HasIndex("ProductId")
                         .IsUnique()
-                        .HasFilter("\"IsActive\" = true");
+                        .HasDatabaseName("IX_product_prices_ProductId_base_active")
+                        .HasFilter("\"IsActive\" = true AND \"ColorVariantId\" IS NULL");
+
+                    b.HasIndex("ProductId", "ColorVariantId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_product_prices_ProductId_ColorVariantId_active")
+                        .HasFilter("\"IsActive\" = true AND \"ColorVariantId\" IS NOT NULL");
 
                     b.ToTable("product_prices", null, t =>
                         {
@@ -747,11 +739,18 @@ namespace Api.Shared.Persistence.Migrations
 
             modelBuilder.Entity("Api.Features.Catalog.Entities.ProductPrice", b =>
                 {
+                    b.HasOne("Api.Features.Catalog.Entities.ProductColorVariant", "ColorVariant")
+                        .WithMany("Prices")
+                        .HasForeignKey("ColorVariantId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
                     b.HasOne("Api.Features.Catalog.Entities.Product", "Product")
                         .WithMany("Prices")
                         .HasForeignKey("ProductId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.Navigation("ColorVariant");
 
                     b.Navigation("Product");
                 });
@@ -792,6 +791,8 @@ namespace Api.Shared.Persistence.Migrations
 
             modelBuilder.Entity("Api.Features.Catalog.Entities.ProductColorVariant", b =>
                 {
+                    b.Navigation("Prices");
+
                     b.Navigation("StockItems");
                 });
 #pragma warning restore 612, 618

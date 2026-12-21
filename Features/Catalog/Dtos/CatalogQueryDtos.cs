@@ -5,7 +5,6 @@ namespace Api.Features.Catalog.Dtos;
 [JsonConverter(typeof(JsonStringEnumConverter))]
 public enum ProductSortBy
 {
-    Featured,
     Newest,
     PriceAsc,
     PriceDesc,
@@ -24,8 +23,7 @@ public sealed record ProductListQuery(
     decimal? MinPrice = null,
     decimal? MaxPrice = null,
     bool? InStockOnly = null,
-    bool? IsFeatured = null,
-    ProductSortBy SortBy = ProductSortBy.Featured);
+    ProductSortBy SortBy = ProductSortBy.Newest);
 
 public sealed record ProductPriceQuery(
     Guid[]? ProductIds = null,

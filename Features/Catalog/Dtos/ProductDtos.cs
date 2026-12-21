@@ -9,7 +9,6 @@ public sealed record ProductListItemDto(
     LocalizedTextDto Title,
     IReadOnlyDictionary<string, LocalizedTextDto> Attributes,
     MoneyDto Price,
-    bool IsFeatured,
     IReadOnlyList<ProductCategorySummaryDto> Categories,
     IReadOnlyList<ProductColorVariantDto> Colors);
 
@@ -21,7 +20,6 @@ public sealed record ProductDetailsDto(
     LocalizedTextDto? Description,
     IReadOnlyDictionary<string, LocalizedTextDto> Attributes,
     MoneyDto Price,
-    bool IsFeatured,
     IReadOnlyList<ProductCategorySummaryDto> Categories,
     IReadOnlyList<ProductColorVariantDto> Colors,
     DateTime CreatedAtUtc);

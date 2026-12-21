@@ -45,11 +45,6 @@ internal sealed class CatalogService(
         productsQuery = ApplySearchFilter(productsQuery, query.Search);
         productsQuery = ApplyVariantAndStockFilters(productsQuery, query.Sizes, query.Colors, query.InStockOnly);
 
-        if (query.IsFeatured.HasValue)
-        {
-            productsQuery = productsQuery.Where(p => p.IsFeatured == query.IsFeatured.Value);
-        }
-
         if (query.MinPrice.HasValue)
         {
             var minBase = conversion.ToBaseAmount(query.MinPrice.Value);
@@ -144,7 +139,8 @@ internal sealed class CatalogService(
         productsQuery = await ApplyCategoryFilterAsync(productsQuery, query.CategoryId, query.CategorySlug, cancellationToken);
 
         var priceRows = await productsQuery
-            .OrderBy(p => p.SortOrder)
+            .OrderByDescending(p => p.CreatedAtUtc)
+            .ThenBy(p => p.Id)
             .Select(p => new
             {
                 p.Id,
@@ -358,14 +354,12 @@ internal sealed class CatalogService(
                     .Where(pp => pp.IsActive && pp.ColorVariantId == null)
                     .Select(pp => (decimal?)pp.Amount)
                     .FirstOrDefault() ?? 0m)
-                .ThenBy(p => p.SortOrder)
                 .ThenBy(p => p.Id),
             ProductSortBy.PriceDesc => query
                 .OrderByDescending(p => p.Prices
                     .Where(pp => pp.IsActive && pp.ColorVariantId == null)
                     .Select(pp => (decimal?)pp.Amount)
                     .FirstOrDefault() ?? 0m)
-                .ThenBy(p => p.SortOrder)
                 .ThenBy(p => p.Id),
             ProductSortBy.TitleAsc => query
                 .OrderBy(p => p.Title.Uk)
@@ -376,9 +370,8 @@ internal sealed class CatalogService(
                 .ThenByDescending(p => p.Title.En)
                 .ThenBy(p => p.Id),
             _ => query
-                .OrderByDescending(p => p.IsFeatured)
-                .ThenBy(p => p.SortOrder)
-                .ThenByDescending(p => p.CreatedAtUtc)
+                .OrderByDescending(p => p.CreatedAtUtc)
+                .ThenBy(p => p.Id)
         };
 
     private static ProductListItemDto MapToListItem(Product product, CurrencyContext conversion)
@@ -392,7 +385,6 @@ internal sealed class CatalogService(
             product.Title.ToDto(),
             MapAttributes(product.Attributes),
             price,
-            product.IsFeatured,
             MapCategories(product.ProductCategories),
             MapColors(product.ColorVariants, product.Prices, conversion));
     }
@@ -410,7 +402,6 @@ internal sealed class CatalogService(
             product.Description?.ToDto(),
             MapAttributes(product.Attributes),
             price,
-            product.IsFeatured,
             MapCategories(product.ProductCategories),
             MapColors(product.ColorVariants, product.Prices, conversion),
             product.CreatedAtUtc);

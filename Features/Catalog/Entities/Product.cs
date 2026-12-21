@@ -19,10 +19,6 @@ public sealed class Product : AuditableEntity
 
     public bool IsActive { get; set; } = true;
 
-    public bool IsFeatured { get; set; }
-
-    public int SortOrder { get; set; }
-
     public ICollection<ProductCategory> ProductCategories { get; } = [];
 
     public ICollection<ProductColorVariant> ColorVariants { get; } = [];

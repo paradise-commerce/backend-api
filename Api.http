@@ -53,7 +53,7 @@ GET {{Api_HostAddress}}/api/catalog/categories
 Accept: application/json
 
 ### Catalog products (default base currency)
-GET {{Api_HostAddress}}/api/catalog/products?page=1&pageSize=20&sortBy=Featured
+GET {{Api_HostAddress}}/api/catalog/products?page=1&pageSize=20&sortBy=Newest
 Accept: application/json
 
 ### Catalog products (EUR via X-Currency with filters)
