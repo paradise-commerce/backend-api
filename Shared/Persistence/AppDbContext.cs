@@ -1,6 +1,6 @@
 using Api.Features.Auth.Entities;
-using Api.Features.Catalog.Categories.Entities;
 using Api.Features.Catalog.Entities;
+using Api.Features.Categories.Entities;
 using Api.Features.Currencies.Entities;
 using Microsoft.EntityFrameworkCore;
 

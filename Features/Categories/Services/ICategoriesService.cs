@@ -1,6 +1,6 @@
-using Api.Features.Catalog.Categories.Dtos;
+using Api.Features.Categories.Dtos;
 
-namespace Api.Features.Catalog.Categories.Services;
+namespace Api.Features.Categories.Services;
 
 public interface ICategoriesService
 {

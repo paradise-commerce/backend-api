@@ -48,8 +48,8 @@ Accept: application/json
 GET {{Api_HostAddress}}/api/currencies
 Accept: application/json
 
-### Catalog categories
-GET {{Api_HostAddress}}/api/catalog/categories
+### Categories
+GET {{Api_HostAddress}}/api/categories
 Accept: application/json
 
 ### Catalog products (default base currency)

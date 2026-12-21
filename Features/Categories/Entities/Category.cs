@@ -1,7 +1,7 @@
 using Api.Features.Catalog.Entities;
 using Api.Shared.Domain;
 
-namespace Api.Features.Catalog.Categories.Entities;
+namespace Api.Features.Categories.Entities;
 
 /// <summary>
 /// Product category or seasonal drop/collection (e.g., NIGHT, STILLINESS, CUSTOM, AFTERGLOW).

@@ -1,4 +1,4 @@
-using Api.Features.Catalog.Categories.Entities;
+using Api.Features.Categories.Entities;
 
 namespace Api.Features.Catalog.Entities;
 

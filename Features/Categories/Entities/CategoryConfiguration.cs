@@ -1,7 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace Api.Features.Catalog.Categories.Entities;
+namespace Api.Features.Categories.Entities;
 
 internal sealed class CategoryConfiguration : IEntityTypeConfiguration<Category>
 {

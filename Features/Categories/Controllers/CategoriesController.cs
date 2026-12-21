@@ -1,17 +1,17 @@
-using Api.Features.Catalog.Categories.Dtos;
-using Api.Features.Catalog.Categories.Services;
+using Api.Features.Categories.Dtos;
+using Api.Features.Categories.Services;
 using Api.Shared.Api;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
-namespace Api.Features.Catalog.Categories.Controllers;
+namespace Api.Features.Categories.Controllers;
 
-[Route("api/catalog")]
+[Route("api/categories")]
 public sealed class CategoriesController(
     ICategoriesService categoriesService) : ApiControllerBase
 {
     [AllowAnonymous]
-    [HttpGet("categories")]
+    [HttpGet]
     [ProducesResponseType<IReadOnlyList<CategoryDto>>(StatusCodes.Status200OK)]
     public async Task<ActionResult<IReadOnlyList<CategoryDto>>> GetCategories(
         [FromQuery] Guid? parentId = null,

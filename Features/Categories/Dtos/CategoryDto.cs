@@ -1,6 +1,6 @@
 using Api.Shared.Dtos;
 
-namespace Api.Features.Catalog.Categories.Dtos;
+namespace Api.Features.Categories.Dtos;
 
 public sealed record CategoryDto(
     Guid Id,
