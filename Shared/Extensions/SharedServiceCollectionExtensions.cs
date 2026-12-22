@@ -1,6 +1,7 @@
 using Api.Shared.Api;
 using Api.Shared.Auth;
 using Api.Shared.Persistence;
+using Api.Shared.Storage;
 using Microsoft.EntityFrameworkCore;
 
 namespace Api.Shared.Extensions;
@@ -31,6 +32,9 @@ public static class SharedServiceCollectionExtensions
                 .UseNpgsql(connectionString)
                 .AddInterceptors(serviceProvider.GetRequiredService<AuditableEntitySaveChangesInterceptor>());
         });
+
+        services.Configure<CloudinaryOptions>(configuration.GetSection(CloudinaryOptions.SectionName));
+        services.AddSingleton<IMediaStorageService, CloudinaryMediaStorageService>();
 
         return services;
     }
