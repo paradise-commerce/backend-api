@@ -36,14 +36,12 @@ internal sealed class CategoryConfiguration : IEntityTypeConfiguration<Category>
         builder.Property(c => c.ImageUrl)
             .HasMaxLength(512);
 
+        builder.Property(c => c.ShowOnHome)
+            .HasDefaultValue(false);
+
         builder.Property(c => c.IsActive)
             .HasDefaultValue(true);
 
         builder.HasIndex(c => new { c.IsActive, c.SortOrder });
-
-        builder.HasOne(c => c.Parent)
-            .WithMany(c => c.Children)
-            .HasForeignKey(c => c.ParentId)
-            .OnDelete(DeleteBehavior.Restrict);
     }
 }

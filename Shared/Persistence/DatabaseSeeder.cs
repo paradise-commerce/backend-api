@@ -40,19 +40,24 @@ public static class BogusCatalogGenerator
 
     private static List<Category> GenerateCategories()
     {
-        var items = new (string Slug, string En, string Uk)[]
+        var items = new (string Slug, string En, string Uk, string ImageUrl, bool ShowOnHome)[]
         {
-            ("hoodies",     "Hoodies",     "Худі"),
-            ("t-shirts",    "T-Shirts",    "Футболки"),
-            ("sweatshirts", "Sweatshirts", "Світшоти"),
-            ("pants",       "Pants",       "Штани"),
-            ("accessories", "Accessories", "Аксесуари")
+            ("hoodies",     "Hoodies",     "Худі",       "", false),
+            ("t-shirts",    "T-Shirts",    "Футболки",   "", false),
+            ("sweatshirts", "Sweatshirts", "Світшоти",   "", false),
+            ("pants",       "Pants",       "Штани",      "", false),
+            ("accessories", "Accessories", "Аксесуари",  "", false),
+            ("man",         "Man",         "Чоловікам",  "", true),
+            ("women",       "Women",       "Жінкам",     "", true),
+            ("limited",     "Limited",     "Лімітована", "", true)
         };
 
         return items.Select((item, index) => new Category
         {
             Slug = item.Slug,
             Name = new LocalizedText { En = item.En, Uk = item.Uk },
+            ImageUrl = item.ImageUrl,
+            ShowOnHome = item.ShowOnHome,
             SortOrder = index + 1,
             IsActive = true
         }).ToList();
@@ -94,10 +99,13 @@ public static class BogusCatalogGenerator
         Faker fakerUk)
     {
         var products = new List<Product>(count);
+        var typeCategories = categories.Where(c => !c.ShowOnHome).ToList();
+        var audienceCategories = categories.Where(c => c.Slug is "man" or "women").ToList();
+        var limitedCategory = categories.FirstOrDefault(c => c.Slug == "limited");
 
         for (var i = 1; i <= count; i++)
         {
-            var category = fakerEn.PickRandom<Category>(categories);
+            var category = fakerEn.PickRandom<Category>(typeCategories.Count > 0 ? typeCategories : categories);
 
             var titleEn = $"{fakerEn.Commerce.ProductAdjective()} {fakerEn.Commerce.ProductMaterial()} {category.Name.En}";
             var titleUk = $"{fakerUk.Commerce.ProductAdjective()} {category.Name.Uk.ToLowerInvariant()} {fakerEn.Hacker.Noun()}";
@@ -122,13 +130,44 @@ public static class BogusCatalogGenerator
                 IsActive = true
             };
 
+            var catSortOrder = 1;
             product.ProductCategories.Add(new ProductCategory
             {
                 Product = product,
                 Category = category,
                 IsPrimary = true,
-                SortOrder = i
+                SortOrder = catSortOrder++
             });
+
+            if (audienceCategories.Count > 0)
+            {
+                var isUnisex = fakerEn.Random.Bool(0.25f);
+                var selectedAudiences = isUnisex
+                    ? audienceCategories
+                    : [fakerEn.PickRandom(audienceCategories)];
+
+                foreach (var audienceCategory in selectedAudiences)
+                {
+                    product.ProductCategories.Add(new ProductCategory
+                    {
+                        Product = product,
+                        Category = audienceCategory,
+                        IsPrimary = false,
+                        SortOrder = catSortOrder++
+                    });
+                }
+            }
+
+            if (limitedCategory is not null && fakerEn.Random.Bool(0.25f))
+            {
+                product.ProductCategories.Add(new ProductCategory
+                {
+                    Product = product,
+                    Category = limitedCategory,
+                    IsPrimary = false,
+                    SortOrder = catSortOrder++
+                });
+            }
 
             if (drops.Count > 0 && fakerEn.Random.Bool(0.6f))
             {

@@ -5,7 +5,6 @@ namespace Api.Features.Categories.Services;
 public interface ICategoriesService
 {
     Task<IReadOnlyList<CategoryDto>> GetCategoriesAsync(
-        Guid? parentId = null,
-        bool topLevelOnly = false,
+        bool? showOnHome = null,
         CancellationToken cancellationToken = default);
 }

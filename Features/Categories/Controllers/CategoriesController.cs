@@ -14,11 +14,10 @@ public sealed class CategoriesController(
     [HttpGet]
     [ProducesResponseType<IReadOnlyList<CategoryDto>>(StatusCodes.Status200OK)]
     public async Task<ActionResult<IReadOnlyList<CategoryDto>>> GetCategories(
-        [FromQuery] Guid? parentId = null,
-        [FromQuery] bool topLevelOnly = false,
+        [FromQuery] bool? showOnHome = null,
         CancellationToken cancellationToken = default)
     {
-        var response = await categoriesService.GetCategoriesAsync(parentId, topLevelOnly, cancellationToken);
+        var response = await categoriesService.GetCategoriesAsync(showOnHome, cancellationToken);
         return Ok(response);
     }
 }

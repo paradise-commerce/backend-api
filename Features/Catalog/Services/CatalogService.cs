@@ -46,7 +46,7 @@ internal sealed class CatalogService(
             .AsNoTracking()
             .Where(p => p.IsActive);
 
-        productsQuery = await ApplyCategoryFilterAsync(productsQuery, query.CategoryId, query.CategorySlug, cancellationToken);
+        productsQuery = ApplyCategoryFilter(productsQuery, query.CategoryId, query.CategorySlug, query.Categories);
         productsQuery = ApplyDropFilter(productsQuery, query.DropId, query.DropSlug);
         productsQuery = ApplySearchFilter(productsQuery, query.Search);
         productsQuery = ApplyVariantAndStockFilters(productsQuery, query.Sizes, query.Colors, query.InStockOnly);
@@ -142,7 +142,7 @@ internal sealed class CatalogService(
             productsQuery = productsQuery.Where(p => ids.Contains(p.Id));
         }
 
-        productsQuery = await ApplyCategoryFilterAsync(productsQuery, query.CategoryId, query.CategorySlug, cancellationToken);
+        productsQuery = ApplyCategoryFilter(productsQuery, query.CategoryId, query.CategorySlug, query.Categories);
         productsQuery = ApplyDropFilter(productsQuery, query.DropId, query.DropSlug);
 
         var priceRows = await productsQuery
@@ -296,41 +296,41 @@ internal sealed class CatalogService(
             (normalizedSlug == null || pd.Drop.Slug == normalizedSlug)));
     }
 
-    private async Task<IQueryable<Product>> ApplyCategoryFilterAsync(
+    private static IQueryable<Product> ApplyCategoryFilter(
         IQueryable<Product> productsQuery,
         Guid? categoryId,
         string? categorySlug,
-        CancellationToken cancellationToken)
+        string[]? categories)
     {
-        if (!categoryId.HasValue && string.IsNullOrWhiteSpace(categorySlug))
+        if (categoryId.HasValue)
         {
-            return productsQuery;
+            productsQuery = productsQuery.Where(p =>
+                p.ProductCategories.Any(pc => pc.Category.IsActive && pc.CategoryId == categoryId.Value));
         }
 
-        var normalizedSlug = categorySlug?.Trim().ToLowerInvariant();
-
-        var rootCategoryIds = await dbContext.Categories
-            .AsNoTracking()
-            .Where(c => c.IsActive &&
-                        (!categoryId.HasValue || c.Id == categoryId.Value) &&
-                        (normalizedSlug == null || c.Slug == normalizedSlug))
-            .Select(c => c.Id)
-            .ToListAsync(cancellationToken);
-
-        if (rootCategoryIds.Count == 0)
+        if (!string.IsNullOrWhiteSpace(categorySlug))
         {
-            return productsQuery.Where(_ => false);
+            var normalizedSlug = categorySlug.Trim().ToLowerInvariant();
+            productsQuery = productsQuery.Where(p =>
+                p.ProductCategories.Any(pc => pc.Category.IsActive && pc.Category.Slug == normalizedSlug));
         }
 
-        var childCategoryIds = await dbContext.Categories
-            .AsNoTracking()
-            .Where(c => c.IsActive && c.ParentId.HasValue && rootCategoryIds.Contains(c.ParentId.Value))
-            .Select(c => c.Id)
-            .ToListAsync(cancellationToken);
+        var normalizedCategories = categories?
+            .Where(c => !string.IsNullOrWhiteSpace(c))
+            .Select(c => c.Trim().ToLowerInvariant())
+            .Distinct()
+            .ToArray();
 
-        var targetIds = rootCategoryIds.Concat(childCategoryIds).Distinct().ToList();
+        if (normalizedCategories is { Length: > 0 })
+        {
+            foreach (var slug in normalizedCategories)
+            {
+                productsQuery = productsQuery.Where(p =>
+                    p.ProductCategories.Any(pc => pc.Category.IsActive && pc.Category.Slug == slug));
+            }
+        }
 
-        return productsQuery.Where(p => p.ProductCategories.Any(pc => targetIds.Contains(pc.CategoryId)));
+        return productsQuery;
     }
 
     private static IQueryable<Product> ApplySearchFilter(IQueryable<Product> productsQuery, string? search)

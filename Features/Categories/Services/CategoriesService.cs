@@ -10,43 +10,32 @@ internal sealed class CategoriesService(
     AppDbContext dbContext) : ICategoriesService
 {
     public async Task<IReadOnlyList<CategoryDto>> GetCategoriesAsync(
-        Guid? parentId = null,
-        bool topLevelOnly = false,
+        bool? showOnHome = null,
         CancellationToken cancellationToken = default)
     {
-        var categories = await dbContext.Categories
+        var query = dbContext.Categories
             .AsNoTracking()
-            .Where(c => c.IsActive)
+            .Where(c => c.IsActive);
+
+        if (showOnHome.HasValue)
+        {
+            query = query.Where(c => c.ShowOnHome == showOnHome.Value);
+        }
+
+        var categories = await query
             .OrderBy(c => c.SortOrder)
             .ThenBy(c => c.Slug)
             .ToListAsync(cancellationToken);
 
-        var childrenLookup = categories
-            .Where(c => c.ParentId.HasValue)
-            .GroupBy(c => c.ParentId!.Value)
-            .ToDictionary(g => g.Key, g => g.ToList());
-
-        CategoryDto MapCategory(Category category)
-        {
-            var children = !topLevelOnly && childrenLookup.TryGetValue(category.Id, out var childList)
-                ? childList.Select(MapCategory).ToList()
-                : [];
-
-            return new CategoryDto(
+        return categories
+            .Select(category => new CategoryDto(
                 category.Id,
                 category.Slug,
                 category.Name.ToDto(),
                 category.Description?.ToDto(),
                 category.ImageUrl,
-                category.ParentId,
                 category.SortOrder,
-                children);
-        }
-
-        var roots = parentId.HasValue
-            ? categories.Where(c => c.ParentId == parentId.Value)
-            : categories.Where(c => c.ParentId is null);
-
-        return roots.Select(MapCategory).ToList();
+                category.ShowOnHome))
+            .ToList();
     }
 }

@@ -8,6 +8,5 @@ public sealed record CategoryDto(
     LocalizedTextDto Name,
     LocalizedTextDto? Description,
     string? ImageUrl,
-    Guid? ParentId,
     int SortOrder,
-    IReadOnlyList<CategoryDto> Children);
+    bool ShowOnHome);

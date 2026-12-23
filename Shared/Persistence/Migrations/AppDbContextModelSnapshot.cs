@@ -455,8 +455,10 @@ namespace Api.Shared.Persistence.Migrations
                         .HasColumnType("boolean")
                         .HasDefaultValue(true);
 
-                    b.Property<Guid?>("ParentId")
-                        .HasColumnType("uuid");
+                    b.Property<bool>("ShowOnHome")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
 
                     b.Property<string>("Slug")
                         .IsRequired()
@@ -470,8 +472,6 @@ namespace Api.Shared.Persistence.Migrations
                         .HasColumnType("timestamp with time zone");
 
                     b.HasKey("Id");
-
-                    b.HasIndex("ParentId");
 
                     b.HasIndex("Slug")
                         .IsUnique();
@@ -759,11 +759,6 @@ namespace Api.Shared.Persistence.Migrations
 
             modelBuilder.Entity("Api.Features.Categories.Entities.Category", b =>
                 {
-                    b.HasOne("Api.Features.Categories.Entities.Category", "Parent")
-                        .WithMany("Children")
-                        .HasForeignKey("ParentId")
-                        .OnDelete(DeleteBehavior.Restrict);
-
                     b.OwnsOne("Api.Shared.Domain.LocalizedText", "Description", b1 =>
                         {
                             b1.Property<Guid>("CategoryId");
@@ -816,8 +811,6 @@ namespace Api.Shared.Persistence.Migrations
 
                     b.Navigation("Name")
                         .IsRequired();
-
-                    b.Navigation("Parent");
                 });
 
             modelBuilder.Entity("Api.Features.Drops.Entities.Drop", b =>
@@ -922,8 +915,6 @@ namespace Api.Shared.Persistence.Migrations
 
             modelBuilder.Entity("Api.Features.Categories.Entities.Category", b =>
                 {
-                    b.Navigation("Children");
-
                     b.Navigation("ProductCategories");
                 });
 

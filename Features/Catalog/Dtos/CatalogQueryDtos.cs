@@ -17,6 +17,7 @@ public sealed record ProductListQuery(
     int PageSize = 20,
     Guid? CategoryId = null,
     string? CategorySlug = null,
+    string[]? Categories = null,
     Guid? DropId = null,
     string? DropSlug = null,
     string? Search = null,
@@ -31,5 +32,6 @@ public sealed record ProductPriceQuery(
     Guid[]? ProductIds = null,
     Guid? CategoryId = null,
     string? CategorySlug = null,
+    string[]? Categories = null,
     Guid? DropId = null,
     string? DropSlug = null);
