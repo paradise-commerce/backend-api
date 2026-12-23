@@ -11,6 +11,7 @@ public class Program
 
         var builder = WebApplication.CreateBuilder(args);
 
+        builder.Services.AddHttpLogging(o => {});
         builder.Services.AddSharedServices(builder.Configuration);
         builder.Services.AddFeatureModules(builder.Configuration);
         builder.Services.AddControllers();
@@ -18,6 +19,7 @@ public class Program
 
         var app = builder.Build();
 
+        app.UseHttpLogging();
         app.UseSharedPipeline();
 
         if (app.Environment.IsDevelopment())
