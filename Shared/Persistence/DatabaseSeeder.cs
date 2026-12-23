@@ -47,9 +47,9 @@ public static class BogusCatalogGenerator
             ("sweatshirts", "Sweatshirts", "Світшоти",   "", false),
             ("pants",       "Pants",       "Штани",      "", false),
             ("accessories", "Accessories", "Аксесуари",  "", false),
-            ("man",         "Man",         "Чоловікам",  "", true),
-            ("women",       "Women",       "Жінкам",     "", true),
-            ("limited",     "Limited",     "Лімітована", "", true)
+            ("man",         "Man",         "Чоловікам",  "https://res.cloudinary.com/la4puo8k/image/upload/v1798025101/category_man.avif", true),
+            ("women",       "Women",       "Жінкам",     "https://res.cloudinary.com/la4puo8k/image/upload/v1798025101/category_woman.avif", true),
+            ("limited",     "Limited",     "Лімітована", "https://res.cloudinary.com/la4puo8k/image/upload/v1798025101/category_limited.avif", true)
         };
 
         return items.Select((item, index) => new Category
