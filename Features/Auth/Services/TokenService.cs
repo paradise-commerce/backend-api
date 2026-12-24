@@ -12,9 +12,11 @@ namespace Api.Features.Auth.Services;
 
 internal sealed class TokenService(IOptions<JwtOptions> jwtOptions) : ITokenService
 {
+    public const string SecurityStampClaimType = "sst";
+
     private readonly JwtOptions _options = jwtOptions.Value;
 
-    public IssuedAccessToken CreateAccessToken(User user, string authProvider)
+    public IssuedAccessToken CreateAccessToken(User user, string authProvider, IReadOnlyList<string> roles)
     {
         if (string.IsNullOrWhiteSpace(_options.SecretKey) || _options.SecretKey.Length < 32)
         {
@@ -28,7 +30,8 @@ internal sealed class TokenService(IOptions<JwtOptions> jwtOptions) : ITokenServ
         {
             new(JwtRegisteredClaimNames.Sub, user.Id.ToString()),
             new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString("N")),
-            new("auth_provider", authProvider)
+            new("auth_provider", authProvider),
+            new(SecurityStampClaimType, user.SecurityStamp ?? string.Empty)
         };
 
         if (!string.IsNullOrWhiteSpace(user.Email))
@@ -44,6 +47,11 @@ internal sealed class TokenService(IOptions<JwtOptions> jwtOptions) : ITokenServ
         if (!string.IsNullOrWhiteSpace(user.LastName))
         {
             claims.Add(new Claim(JwtRegisteredClaimNames.FamilyName, user.LastName));
+        }
+
+        foreach (var role in roles)
+        {
+            claims.Add(new Claim("role", role));
         }
 
         var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_options.SecretKey));

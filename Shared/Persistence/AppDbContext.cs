@@ -3,19 +3,22 @@ using Api.Features.Catalog.Entities;
 using Api.Features.Categories.Entities;
 using Api.Features.Currencies.Entities;
 using Api.Features.Drops.Entities;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
 namespace Api.Shared.Persistence;
 
 /// <summary>
-/// Shared EF Core database context across feature modules.
+/// Shared EF Core database context across feature modules, backed by ASP.NET Core Identity.
 /// </summary>
-public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
+public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
+    : IdentityDbContext<User, IdentityRole<Guid>, Guid>(options)
 {
-    public DbSet<User>          Users          => Set<User>();
-    public DbSet<RefreshToken>  RefreshTokens  => Set<RefreshToken>();
-    public DbSet<ExternalLogin> ExternalLogins => Set<ExternalLogin>();
-    public DbSet<GuestSession>  GuestSessions  => Set<GuestSession>();
+    public DbSet<RefreshToken>   RefreshTokens   => Set<RefreshToken>();
+    public DbSet<ExternalLogin>  ExternalLogins  => Set<ExternalLogin>();
+    public DbSet<GuestSession>   GuestSessions   => Set<GuestSession>();
+    public DbSet<AdminAuditLog>  AdminAuditLogs  => Set<AdminAuditLog>();
 
     public DbSet<Category>            Categories           => Set<Category>();
     public DbSet<Product>             Products             => Set<Product>();

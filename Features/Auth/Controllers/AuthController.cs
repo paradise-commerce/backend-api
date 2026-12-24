@@ -150,6 +150,31 @@ public sealed class AuthController(
     }
 
     [AllowAnonymous]
+    [HttpPost("confirm-email")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status422UnprocessableEntity)]
+    public async Task<IActionResult> ConfirmEmail(
+        [FromBody] ConfirmEmailRequest request,
+        CancellationToken cancellationToken)
+    {
+        await authService.ConfirmEmailAsync(request, cancellationToken);
+        return NoContent();
+    }
+
+    [AllowAnonymous]
+    [HttpPost("resend-confirmation")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> ResendConfirmation(
+        [FromBody] ResendConfirmationRequest request,
+        CancellationToken cancellationToken)
+    {
+        await authService.ResendConfirmationEmailAsync(request, cancellationToken);
+        return NoContent();
+    }
+
+    [AllowAnonymous]
     [HttpPost("guest")]
     [ProducesResponseType<GuestSessionResponse>(StatusCodes.Status201Created)]
     public async Task<ActionResult<GuestSessionResponse>> CreateGuestSession(CancellationToken cancellationToken)

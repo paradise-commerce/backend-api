@@ -31,29 +31,9 @@ public static class SharedServiceCollectionExtensions
             options
                 .UseNpgsql(connectionString)
                 .AddInterceptors(serviceProvider.GetRequiredService<AuditableEntitySaveChangesInterceptor>())
-                .UseSeeding((context, _) =>
-                {
-                    var appContext = (AppDbContext)context;
-                    if (appContext.Categories.Any() || appContext.Products.Any()) return;
-
-                    var seedData = BogusCatalogGenerator.GenerateCatalog();
-                    appContext.Categories.AddRange(seedData.Categories);
-                    appContext.Drops.AddRange(seedData.Drops);
-                    appContext.Products.AddRange(seedData.Products);
-                    appContext.SaveChanges();
-                })
-                .UseAsyncSeeding(async (context, _, cancellationToken) =>
-                {
-                    var appContext = (AppDbContext)context;
-                    if (await appContext.Categories.AnyAsync(cancellationToken) ||
-                        await appContext.Products.AnyAsync(cancellationToken)) return;
-
-                    var seedData = BogusCatalogGenerator.GenerateCatalog();
-                    await appContext.Categories.AddRangeAsync(seedData.Categories, cancellationToken);
-                    await appContext.Drops.AddRangeAsync(seedData.Drops, cancellationToken);
-                    await appContext.Products.AddRangeAsync(seedData.Products, cancellationToken);
-                    await appContext.SaveChangesAsync(cancellationToken);
-                });
+                .UseSeeding((context, _) => CatalogSeederHelper.Seed((AppDbContext)context))
+                .UseAsyncSeeding((context, _, cancellationToken) =>
+                    CatalogSeederHelper.SeedAsync((AppDbContext)context, cancellationToken));
         });
 
         services.Configure<CloudinaryOptions>(configuration.GetSection(CloudinaryOptions.SectionName));
