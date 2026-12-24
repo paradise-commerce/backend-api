@@ -1,4 +1,4 @@
-﻿using Api.Features.Catalog.Entities;
+using Api.Features.Catalog.Entities;
 using Api.Features.Categories.Entities;
 using Api.Features.Drops.Entities;
 using Api.Shared.Domain;
@@ -108,7 +108,7 @@ public static class BogusCatalogGenerator
             var category = fakerEn.PickRandom<Category>(typeCategories.Count > 0 ? typeCategories : categories);
 
             var titleEn = $"{fakerEn.Commerce.ProductAdjective()} {fakerEn.Commerce.ProductMaterial()} {category.Name.En}";
-            var titleUk = $"{fakerUk.Commerce.ProductAdjective()} {category.Name.Uk.ToLowerInvariant()} {fakerEn.Hacker.Noun()}";
+            var titleUk = $"{fakerUk.Commerce.ProductAdjective()} {fakerUk.Commerce.ProductMaterial().ToLowerInvariant()} {category.Name.Uk.ToLowerInvariant()}";
             var slug = $"{fakerEn.Lorem.Slug()}-{i}";
             var baseSku = $"PRD-{i:D4}";
 

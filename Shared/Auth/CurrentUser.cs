@@ -29,6 +29,27 @@ internal sealed class CurrentUser(IHttpContextAccessor httpContextAccessor) : IC
 
     public bool IsAuthenticated => UserId.HasValue;
 
+    public IReadOnlyList<string> Roles
+    {
+        get
+        {
+            var principal = httpContextAccessor.HttpContext?.User;
+            if (principal?.Identity?.IsAuthenticated != true)
+            {
+                return [];
+            }
+
+            return principal.FindAll("role")
+                .Concat(principal.FindAll(ClaimTypes.Role))
+                .Select(c => c.Value)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToArray();
+        }
+    }
+
+    public bool IsInRole(string role) =>
+        Roles.Contains(role, StringComparer.OrdinalIgnoreCase);
+
     public Guid GetRequiredUserId() =>
         UserId ?? throw new UnauthorizedException(
             "Authentication is required.",

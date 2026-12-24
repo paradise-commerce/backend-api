@@ -35,7 +35,7 @@ internal sealed class AuditableEntitySaveChangesInterceptor : SaveChangesInterce
 
         var utcNow = DateTime.UtcNow;
 
-        foreach (var entry in context.ChangeTracker.Entries<AuditableEntity>())
+        foreach (var entry in context.ChangeTracker.Entries<IAuditableEntity>())
         {
             if (entry.State == EntityState.Added)
             {

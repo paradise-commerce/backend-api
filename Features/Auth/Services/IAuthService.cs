@@ -43,4 +43,12 @@ public interface IAuthService
         Guid userId,
         ChangePasswordRequest request,
         CancellationToken cancellationToken = default);
+
+    Task ConfirmEmailAsync(
+        ConfirmEmailRequest request,
+        CancellationToken cancellationToken = default);
+
+    Task ResendConfirmationEmailAsync(
+        ResendConfirmationRequest request,
+        CancellationToken cancellationToken = default);
 }

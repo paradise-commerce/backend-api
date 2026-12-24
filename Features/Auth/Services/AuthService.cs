@@ -1,3 +1,4 @@
+using Api.Features.Auth.Authorization;
 using Api.Features.Auth.Dtos;
 using Api.Features.Auth.Entities;
 using Api.Features.Auth.Options;
@@ -12,10 +13,12 @@ namespace Api.Features.Auth.Services;
 
 internal sealed class AuthService(
     AppDbContext dbContext,
+    UserManager<User> userManager,
     ITokenService tokenService,
     IGuestSessionService guestSessionService,
+    IUserSecurityStateCache securityStateCache,
+    IEmailVerificationService emailVerificationService,
     IEnumerable<IOAuthTokenVerifier> oauthVerifiers,
-    IPasswordHasher<User> passwordHasher,
     IOptions<JwtOptions> jwtOptions,
     ILogger<AuthService> logger) : IAuthService
 {
@@ -25,44 +28,61 @@ internal sealed class AuthService(
         CancellationToken cancellationToken = default)
     {
         var email = request.Email.Trim();
-        var normalizedEmail = NormalizeEmail(email);
+        var phone = NormalizeOptional(request.PhoneNumber);
 
         ValidatePasswordStrength(request.Password);
 
-        var emailExists = await dbContext.Users
-            .AsNoTracking()
-            .AnyAsync(u => u.NormalizedEmail == normalizedEmail, cancellationToken);
-
-        if (emailExists)
+        if (await userManager.FindByEmailAsync(email) is not null)
         {
             throw new ConflictException("An account with this email already exists.", "email_already_exists");
+        }
+
+        if (phone is not null)
+        {
+            var phoneExists = await dbContext.Users
+                .AsNoTracking()
+                .AnyAsync(u => u.PhoneNumber == phone, cancellationToken);
+
+            if (phoneExists)
+            {
+                throw new ConflictException("An account with this phone number already exists.", "phone_already_exists");
+            }
         }
 
         var utcNow = DateTime.UtcNow;
         var user = new User
         {
+            UserName = email,
             Email = email,
-            NormalizedEmail = normalizedEmail,
             FirstName = NormalizeOptional(request.FirstName),
             LastName = NormalizeOptional(request.LastName),
-            PhoneNumber = NormalizeOptional(request.PhoneNumber),
-            EmailVerified = false,
+            PhoneNumber = phone,
+            EmailConfirmed = false,
             IsActive = true,
             LastLoginAtUtc = utcNow
         };
-        user.PasswordHash = passwordHasher.HashPassword(user, request.Password);
 
         await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
 
-        dbContext.Users.Add(user);
-
+        IdentityResult createResult;
         try
         {
-            await dbContext.SaveChangesAsync(cancellationToken);
+            createResult = await userManager.CreateAsync(user, request.Password);
         }
         catch (DbUpdateException ex) when (IsUniqueConstraintViolation(ex))
         {
-            throw new ConflictException("An account with this email already exists.", "email_already_exists");
+            throw new ConflictException("An account with this email or phone number already exists.", "account_already_exists");
+        }
+
+        if (!createResult.Succeeded)
+        {
+            ThrowForIdentityFailure(createResult, "registration_failed");
+        }
+
+        var roleResult = await userManager.AddToRoleAsync(user, Roles.User);
+        if (!roleResult.Succeeded)
+        {
+            ThrowForIdentityFailure(roleResult, "role_assignment_failed");
         }
 
         var guestMerge = await guestSessionService.TryMergeDuringAuthAsync(
@@ -70,9 +90,19 @@ internal sealed class AuthService(
             user.Id,
             cancellationToken);
 
-        var response = IssueAuthTokens(user, authProvider: "password", metadata, guestMerge, utcNow);
+        var response = await IssueAuthTokensAsync(user, authProvider: "password", metadata, guestMerge, utcNow, cancellationToken);
         await dbContext.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
+
+        try
+        {
+            var confirmationToken = await userManager.GenerateEmailConfirmationTokenAsync(user);
+            await emailVerificationService.SendConfirmationEmailAsync(email, confirmationToken, user.Id, cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Failed to dispatch confirmation email for newly registered user {UserId}.", user.Id);
+        }
 
         return response;
     }
@@ -82,32 +112,20 @@ internal sealed class AuthService(
         ClientRequestMetadata metadata,
         CancellationToken cancellationToken = default)
     {
-        var normalizedEmail = NormalizeEmail(request.Email);
-
-        var user = await dbContext.Users
-            .Include(u => u.ExternalLogins)
-            .FirstOrDefaultAsync(u => u.NormalizedEmail == normalizedEmail, cancellationToken);
-
+        var user = await userManager.FindByEmailAsync(request.Email.Trim());
         if (user is null || string.IsNullOrWhiteSpace(user.PasswordHash))
         {
             throw new UnauthorizedException("Invalid email or password.", "invalid_credentials");
         }
 
-        var verificationResult = passwordHasher.VerifyHashedPassword(user, user.PasswordHash, request.Password);
-        if (verificationResult == PasswordVerificationResult.Failed)
+        await dbContext.Entry(user).Collection(u => u.ExternalLogins).LoadAsync(cancellationToken);
+
+        if (!await userManager.CheckPasswordAsync(user, request.Password))
         {
             throw new UnauthorizedException("Invalid email or password.", "invalid_credentials");
         }
 
-        if (!user.IsActive)
-        {
-            throw new ForbiddenException("This account has been deactivated.", "user_inactive");
-        }
-
-        if (verificationResult == PasswordVerificationResult.SuccessRehashNeeded)
-        {
-            user.PasswordHash = passwordHasher.HashPassword(user, request.Password);
-        }
+        EnsureUserIsActive(user);
 
         var utcNow = DateTime.UtcNow;
         user.LastLoginAtUtc = utcNow;
@@ -119,7 +137,7 @@ internal sealed class AuthService(
             user.Id,
             cancellationToken);
 
-        var response = IssueAuthTokens(user, authProvider: "password", metadata, guestMerge, utcNow);
+        var response = await IssueAuthTokensAsync(user, authProvider: "password", metadata, guestMerge, utcNow, cancellationToken);
         await dbContext.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
@@ -155,13 +173,16 @@ internal sealed class AuthService(
 
             if (string.IsNullOrWhiteSpace(user.Email) && !string.IsNullOrWhiteSpace(payload.Email))
             {
-                user.Email = payload.Email.Trim();
-                user.NormalizedEmail = NormalizeEmail(payload.Email);
+                var trimmedEmail = payload.Email.Trim();
+                user.Email = trimmedEmail;
+                user.NormalizedEmail = userManager.NormalizeEmail(trimmedEmail);
+                user.UserName ??= trimmedEmail;
+                user.NormalizedUserName ??= userManager.NormalizeName(trimmedEmail);
             }
 
             if (payload.EmailVerified)
             {
-                user.EmailVerified = true;
+                user.EmailConfirmed = true;
             }
 
             user.FirstName ??= NormalizeOptional(request.FirstName) ?? NormalizeOptional(payload.FirstName);
@@ -190,12 +211,13 @@ internal sealed class AuthService(
             user.Id,
             cancellationToken);
 
-        var response = IssueAuthTokens(
+        var response = await IssueAuthTokensAsync(
             user,
             authProvider: provider.ToString().ToLowerInvariant(),
             metadata,
             guestMerge,
-            utcNow);
+            utcNow,
+            cancellationToken);
 
         await dbContext.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
@@ -229,6 +251,7 @@ internal sealed class AuthService(
 
             await RevokeAllActiveTokensAsync(existingToken.UserId, utcNow, cancellationToken);
             await dbContext.SaveChangesAsync(cancellationToken);
+            securityStateCache.Invalidate(existingToken.UserId);
 
             throw new UnauthorizedException(
                 "Refresh token has already been used or revoked.",
@@ -260,7 +283,8 @@ internal sealed class AuthService(
 
         dbContext.RefreshTokens.Add(replacementToken);
 
-        var accessToken = tokenService.CreateAccessToken(existingToken.User, authProvider: "refresh");
+        var (roles, permissions) = await GetRolesAndPermissionsAsync(existingToken.User);
+        var accessToken = tokenService.CreateAccessToken(existingToken.User, authProvider: "refresh", roles);
         await dbContext.SaveChangesAsync(cancellationToken);
 
         return new AuthResponse(
@@ -269,7 +293,7 @@ internal sealed class AuthService(
             RefreshToken: newRawRefreshToken,
             RefreshTokenExpiresAtUtc: refreshExpiresAtUtc,
             TokenType: "Bearer",
-            User: MapUser(existingToken.User));
+            User: MapUser(existingToken.User, roles, permissions));
     }
 
     public async Task LogoutAsync(
@@ -286,8 +310,7 @@ internal sealed class AuthService(
                 throw new UnauthorizedException("Authentication is required to revoke all sessions.", "authentication_required");
             }
 
-            await RevokeAllActiveTokensAsync(currentUserId.Value, utcNow, cancellationToken);
-            await dbContext.SaveChangesAsync(cancellationToken);
+            await LogoutAllAsync(currentUserId.Value, cancellationToken);
             return;
         }
 
@@ -316,8 +339,15 @@ internal sealed class AuthService(
 
     public async Task LogoutAllAsync(Guid userId, CancellationToken cancellationToken = default)
     {
+        var user = await userManager.FindByIdAsync(userId.ToString());
+        if (user is not null)
+        {
+            await userManager.UpdateSecurityStampAsync(user);
+        }
+
         await RevokeAllActiveTokensAsync(userId, DateTime.UtcNow, cancellationToken);
         await dbContext.SaveChangesAsync(cancellationToken);
+        securityStateCache.Invalidate(userId);
     }
 
     public async Task<AuthUserResponse> GetCurrentUserAsync(
@@ -331,7 +361,8 @@ internal sealed class AuthService(
             ?? throw new NotFoundException("User account was not found.", "user_not_found");
 
         EnsureUserIsActive(user);
-        return MapUser(user);
+        var (roles, permissions) = await GetRolesAndPermissionsAsync(user);
+        return MapUser(user, roles, permissions);
     }
 
     public async Task ChangePasswordAsync(
@@ -339,13 +370,13 @@ internal sealed class AuthService(
         ChangePasswordRequest request,
         CancellationToken cancellationToken = default)
     {
-        var user = await dbContext.Users
-            .FirstOrDefaultAsync(u => u.Id == userId, cancellationToken)
+        var user = await userManager.FindByIdAsync(userId.ToString())
             ?? throw new NotFoundException("User account was not found.", "user_not_found");
 
         EnsureUserIsActive(user);
         ValidatePasswordStrength(request.NewPassword);
 
+        IdentityResult result;
         if (!string.IsNullOrWhiteSpace(user.PasswordHash))
         {
             if (string.IsNullOrWhiteSpace(request.CurrentPassword))
@@ -357,18 +388,59 @@ internal sealed class AuthService(
                     "current_password_required");
             }
 
-            var result = passwordHasher.VerifyHashedPassword(user, user.PasswordHash, request.CurrentPassword);
-            if (result == PasswordVerificationResult.Failed)
+            result = await userManager.ChangePasswordAsync(user, request.CurrentPassword, request.NewPassword);
+            if (!result.Succeeded && result.Errors.Any(e => e.Code == "PasswordMismatch"))
             {
                 throw new UnauthorizedException("Current password is incorrect.", "invalid_current_password");
             }
         }
+        else
+        {
+            result = await userManager.AddPasswordAsync(user, request.NewPassword);
+        }
 
-        user.PasswordHash = passwordHasher.HashPassword(user, request.NewPassword);
+        if (!result.Succeeded)
+        {
+            ThrowForIdentityFailure(result, "password_change_failed");
+        }
 
-        // Revoke active refresh tokens so existing sessions must re-authenticate after password change.
+        await userManager.UpdateSecurityStampAsync(user);
         await RevokeAllActiveTokensAsync(userId, DateTime.UtcNow, cancellationToken);
         await dbContext.SaveChangesAsync(cancellationToken);
+        securityStateCache.Invalidate(userId);
+    }
+
+    public async Task ConfirmEmailAsync(
+        ConfirmEmailRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        var user = await userManager.FindByIdAsync(request.UserId.ToString())
+            ?? throw new BusinessRuleException("Invalid email confirmation link.", "invalid_confirmation_token");
+
+        if (user.EmailConfirmed)
+        {
+            return;
+        }
+
+        var result = await userManager.ConfirmEmailAsync(user, request.Token);
+        if (!result.Succeeded)
+        {
+            throw new BusinessRuleException("Invalid or expired email confirmation token.", "invalid_confirmation_token");
+        }
+    }
+
+    public async Task ResendConfirmationEmailAsync(
+        ResendConfirmationRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        var user = await userManager.FindByEmailAsync(request.Email.Trim());
+        if (user is null || user.EmailConfirmed || string.IsNullOrWhiteSpace(user.Email))
+        {
+            return;
+        }
+
+        var token = await userManager.GenerateEmailConfirmationTokenAsync(user);
+        await emailVerificationService.SendConfirmationEmailAsync(user.Email, token, user.Id, cancellationToken);
     }
 
     private async Task<User> FindOrCreateUserForOAuthAsync(
@@ -378,37 +450,50 @@ internal sealed class AuthService(
         CancellationToken cancellationToken)
     {
         User? user = null;
-        var normalizedEmail = !string.IsNullOrWhiteSpace(payload.Email)
-            ? NormalizeEmail(payload.Email)
-            : null;
+        var email = NormalizeOptional(payload.Email);
 
-        if (payload.EmailVerified && normalizedEmail is not null)
+        if (payload.EmailVerified && email is not null)
         {
-            user = await dbContext.Users
-                .Include(u => u.ExternalLogins)
-                .FirstOrDefaultAsync(u => u.NormalizedEmail == normalizedEmail, cancellationToken);
+            user = await userManager.FindByEmailAsync(email);
+            if (user is not null)
+            {
+                await dbContext.Entry(user).Collection(u => u.ExternalLogins).LoadAsync(cancellationToken);
+            }
         }
 
         if (user is not null)
         {
             EnsureUserIsActive(user);
-            user.EmailVerified = true;
+            user.EmailConfirmed = true;
             user.FirstName ??= NormalizeOptional(request.FirstName) ?? NormalizeOptional(payload.FirstName);
             user.LastName ??= NormalizeOptional(request.LastName) ?? NormalizeOptional(payload.LastName);
         }
         else
         {
+            var userId = Guid.NewGuid();
+            var userName = email ?? $"ext_{provider.ToString().ToLowerInvariant()}_{userId:N}";
             user = new User
             {
-                Email = payload.Email?.Trim(),
-                NormalizedEmail = normalizedEmail,
-                EmailVerified = payload.EmailVerified,
+                Id = userId,
+                UserName = userName,
+                Email = email,
+                EmailConfirmed = payload.EmailVerified,
                 FirstName = NormalizeOptional(request.FirstName) ?? NormalizeOptional(payload.FirstName),
                 LastName = NormalizeOptional(request.LastName) ?? NormalizeOptional(payload.LastName),
                 IsActive = true
             };
 
-            dbContext.Users.Add(user);
+            var createResult = await userManager.CreateAsync(user);
+            if (!createResult.Succeeded)
+            {
+                ThrowForIdentityFailure(createResult, "oauth_registration_failed");
+            }
+
+            var roleResult = await userManager.AddToRoleAsync(user, Roles.User);
+            if (!roleResult.Succeeded)
+            {
+                ThrowForIdentityFailure(roleResult, "role_assignment_failed");
+            }
         }
 
         var externalLogin = new ExternalLogin
@@ -416,7 +501,7 @@ internal sealed class AuthService(
             User = user,
             Provider = provider,
             ProviderSubject = payload.Subject,
-            ProviderEmail = payload.Email?.Trim()
+            ProviderEmail = email
         };
 
         user.ExternalLogins.Add(externalLogin);
@@ -425,14 +510,16 @@ internal sealed class AuthService(
         return user;
     }
 
-    private AuthResponse IssueAuthTokens(
+    private async Task<AuthResponse> IssueAuthTokensAsync(
         User user,
         string authProvider,
         ClientRequestMetadata metadata,
         GuestMergeSummaryResponse? guestMerge,
-        DateTime utcNow)
+        DateTime utcNow,
+        CancellationToken cancellationToken)
     {
-        var accessToken = tokenService.CreateAccessToken(user, authProvider);
+        var (roles, permissions) = await GetRolesAndPermissionsAsync(user);
+        var accessToken = tokenService.CreateAccessToken(user, authProvider, roles);
         var rawRefreshToken = tokenService.GenerateOpaqueToken();
         var refreshTokenHash = tokenService.HashToken(rawRefreshToken);
         var refreshExpiresAtUtc = utcNow.AddDays(jwtOptions.Value.RefreshTokenDays);
@@ -454,8 +541,22 @@ internal sealed class AuthService(
             RefreshToken: rawRefreshToken,
             RefreshTokenExpiresAtUtc: refreshExpiresAtUtc,
             TokenType: "Bearer",
-            User: MapUser(user),
+            User: MapUser(user, roles, permissions),
             GuestMerge: guestMerge);
+    }
+
+    private async Task<(IReadOnlyList<string> Roles, IReadOnlyList<string> Permissions)> GetRolesAndPermissionsAsync(User user)
+    {
+        var roles = (await userManager.GetRolesAsync(user)).ToArray();
+        var claims = await userManager.GetClaimsAsync(user);
+        var permissions = claims
+            .Where(c => c.Type == Permissions.ClaimType)
+            .Select(c => c.Value)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(p => p, StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+
+        return (roles, permissions);
     }
 
     private async Task RevokeAllActiveTokensAsync(
@@ -473,7 +574,10 @@ internal sealed class AuthService(
         }
     }
 
-    private static AuthUserResponse MapUser(User user)
+    private static AuthUserResponse MapUser(
+        User user,
+        IReadOnlyList<string> roles,
+        IReadOnlyList<string> permissions)
     {
         var providers = user.ExternalLogins
             .Select(el => el.Provider.ToString())
@@ -487,8 +591,11 @@ internal sealed class AuthService(
             FirstName: user.FirstName,
             LastName: user.LastName,
             PhoneNumber: user.PhoneNumber,
-            EmailVerified: user.EmailVerified,
+            EmailVerified: user.EmailConfirmed,
             HasPassword: !string.IsNullOrWhiteSpace(user.PasswordHash),
+            IsActive: user.IsActive,
+            Roles: roles,
+            Permissions: permissions,
             LinkedProviders: providers,
             CreatedAtUtc: user.CreatedAtUtc,
             LastLoginAtUtc: user.LastLoginAtUtc);
@@ -496,10 +603,22 @@ internal sealed class AuthService(
 
     private static void EnsureUserIsActive(User user)
     {
-        if (!user.IsActive)
+        if (!user.IsActive || (user.LockoutEnd.HasValue && user.LockoutEnd.Value > DateTimeOffset.UtcNow))
         {
-            throw new ForbiddenException("This account has been deactivated.", "user_inactive");
+            throw new ForbiddenException("This account has been suspended or deactivated.", "user_inactive");
         }
+    }
+
+    private static void ThrowForIdentityFailure(IdentityResult result, string errorCode)
+    {
+        var duplicate = result.Errors.Any(e => e.Code is "DuplicateEmail" or "DuplicateUserName");
+        var message = string.Join(" ", result.Errors.Select(e => e.Description));
+        if (duplicate)
+        {
+            throw new ConflictException(message, "email_already_exists");
+        }
+
+        throw new BusinessRuleException(message, errorCode);
     }
 
     private static void ValidatePasswordStrength(string password)
@@ -511,18 +630,13 @@ internal sealed class AuthService(
                 "weak_password");
         }
 
-        var hasLetter = password.Any(char.IsLetter);
-        var hasDigit = password.Any(char.IsDigit);
-
-        if (!hasLetter || !hasDigit)
+        if (!password.Any(char.IsLetter) || !password.Any(char.IsDigit))
         {
             throw new BusinessRuleException(
                 "Password must contain at least one letter and one digit.",
                 "weak_password");
         }
     }
-
-    private static string NormalizeEmail(string email) => email.Trim().ToUpperInvariant();
 
     private static string? NormalizeOptional(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : value.Trim();

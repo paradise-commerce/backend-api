@@ -87,3 +87,6 @@ BenchmarkDotNet.Artifacts/
 appsettings.Local.json
 appsettings.*.Local.json
 appsettings.*.local.json
+
+# developer-only notes & plans
+dev_env/

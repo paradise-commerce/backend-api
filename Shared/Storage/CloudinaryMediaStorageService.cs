@@ -1,4 +1,4 @@
-﻿using Api.Shared.Domain;
+using Api.Shared.Domain;
 using CloudinaryDotNet;
 using CloudinaryDotNet.Actions;
 using Microsoft.Extensions.Options;
@@ -19,9 +19,19 @@ internal sealed class CloudinaryMediaStorageService : IMediaStorageService
     private readonly Cloudinary _cloudinary;
     private readonly string _rootFolder;
 
-    public CloudinaryMediaStorageService(IOptions<CloudinaryOptions> options)
+    public CloudinaryMediaStorageService(
+        IOptions<CloudinaryOptions> options,
+        ILogger<CloudinaryMediaStorageService> logger)
     {
         var cfg = options.Value;
+        if (string.IsNullOrWhiteSpace(cfg.CloudName) ||
+            string.IsNullOrWhiteSpace(cfg.ApiKey) ||
+            string.IsNullOrWhiteSpace(cfg.ApiSecret))
+        {
+            logger.LogWarning(
+                "Cloudinary credentials are not fully configured (CloudName/ApiKey/ApiSecret). Media uploads will fail until configured.");
+        }
+
         var account = new Account(cfg.CloudName, cfg.ApiKey, cfg.ApiSecret);
         _cloudinary = new Cloudinary(account) { Api = { Secure = true } };
         _rootFolder = cfg.Folder;
